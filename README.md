@@ -1,104 +1,112 @@
 
-# Dexter – Gridline Technologies
+# GRIDLINE – Business Management System
 
-## Sales and Project Management System
+**Project Name:** Dexter-  
+**Organization:** Gridline Technologies  
+**Project Type:** Sales and Project Management System
 
-A centralized business management application developed for Gridline Technologies as part of an academic industry-collaboration project.
+## Project Overview
 
-### Project Overview
+GRIDLINE is a web-based Business Management System designed for Gridline Technologies to streamline and manage business operations, including sales, customer management, project tracking, quotations, tenders, materials and finance.
 
-The system aims to digitize and streamline business operations through a centralized platform for managing:
+The system aims to provide a centralized platform for managing business activities efficiently.
 
-- Customer information
-- Sales quotations and tenders
-- Project progress and tracking
-- Site visit reports
-- Material usage and manpower allocation
-- Purchase records
-- Cost estimation and financial analysis
-- Invoices and business reports
+## Technology Stack
 
-### Technology Stack
+- **Frontend:** Next.js
+- **Programming Language:** TypeScript
+- **Styling:** CSS
+- **Backend / Database:** Supabase
+- **Authentication:** Supabase Auth
+- **Version Control:** Git and GitHub
 
-| Component | Technology |
-|---|---|
-| Frontend | Next.js 16 |
-| Language | TypeScript |
-| Styling | Tailwind CSS |
-| Backend | Supabase |
-| Database | PostgreSQL |
-| Authentication | Supabase Auth |
-| Version Control | Git and GitHub |
-
-### Current Features
-
-- Initial business dashboard UI
-- Employee login interface
-- Supabase project configuration
-- Initial database schema
-- Administrator profile and role assignment
-
-### Project Structure
+## Current Project Structure
 
 ```text
 gridline-app/
 ├── app/
 │   ├── login/
+│   │   └── page.tsx
+│   ├── favicon.ico
+│   ├── globals.css
 │   ├── layout.tsx
-│   ├── page.tsx
-│   └── globals.css
+│   └── page.tsx
 ├── lib/
 │   └── supabase/
+│       ├── client.ts
+│       └── server.ts
 ├── public/
-├── .env.local
-└── package.json
+├── .gitignore
+├── package.json
+├── next.config.ts
+└── tsconfig.json
 ```
 
-Note: `.env.local` contains local credentials and must never be committed.
+## Current Development Progress
 
-### Getting Started
+- Next.js application initialized.
+- Supabase project configured and connected.
+- Supabase client and server utilities created.
+- Login page UI implemented.
+- Supabase email and password authentication integrated.
+- User profiles and role management configured.
+- Administrator role assigned and verified in the database.
+- GitHub version control configured.
 
-Clone the repository:
+## Planned Modules
+
+1. Dashboard
+2. Customer Management
+3. Sales and Quotations
+4. Tender Management
+5. Project Management
+6. Materials Management
+7. Finance Management
+8. Reports and Analytics
+9. User and Role Management
+
+## Getting Started
+
+### 1. Clone the Repository
 
 ```bash
 git clone https://github.com/Chiranth1349/Dexter-.git
-```
-
-Navigate to the application:
-
-```bash
 cd Dexter-/gridline-app
 ```
 
-Install dependencies:
+### 2. Install Dependencies
 
 ```bash
 npm install
 ```
 
-Create a `.env.local` file in the `gridline-app` directory:
+### 3. Configure Environment Variables
+
+Create a `.env.local` file in the project root.
+
+Add your Supabase credentials:
 
 ```env
 NEXT_PUBLIC_SUPABASE_URL=your_supabase_project_url
-NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your_publishable_key
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your_supabase_publishable_key
 ```
 
-Start the development server:
+### 4. Run the Development Server
 
 ```bash
 npm run dev
 ```
 
-Open http://localhost:3000 in your browser.
+Open [http://localhost:3000](http://localhost:3000) in your browser.
 
-### Development Status
+## Version Control
 
-The project is under active development. Authentication integration, role-based access control, business modules, database integration and deployment are ongoing tasks.
+The project is maintained using Git and GitHub.
 
-### Project Identity
+**Repository:** https://github.com/Chiranth1349/Dexter-
 
-**Repository:** Dexter-
+## Project Status
 
-**Application:** Gridline
+**Status:** Under Development
 
 **Organization:** Gridline Technologies
