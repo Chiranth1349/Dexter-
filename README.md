@@ -1,36 +1,104 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
-## Getting Started
+# Dexter – Gridline Technologies
 
-First, run the development server:
+## Sales and Project Management System
+
+A centralized business management application developed for Gridline Technologies as part of an academic industry-collaboration project.
+
+### Project Overview
+
+The system aims to digitize and streamline business operations through a centralized platform for managing:
+
+- Customer information
+- Sales quotations and tenders
+- Project progress and tracking
+- Site visit reports
+- Material usage and manpower allocation
+- Purchase records
+- Cost estimation and financial analysis
+- Invoices and business reports
+
+### Technology Stack
+
+| Component | Technology |
+|---|---|
+| Frontend | Next.js 16 |
+| Language | TypeScript |
+| Styling | Tailwind CSS |
+| Backend | Supabase |
+| Database | PostgreSQL |
+| Authentication | Supabase Auth |
+| Version Control | Git and GitHub |
+
+### Current Features
+
+- Initial business dashboard UI
+- Employee login interface
+- Supabase project configuration
+- Initial database schema
+- Administrator profile and role assignment
+
+### Project Structure
+
+```text
+gridline-app/
+├── app/
+│   ├── login/
+│   ├── layout.tsx
+│   ├── page.tsx
+│   └── globals.css
+├── lib/
+│   └── supabase/
+├── public/
+├── .env.local
+└── package.json
+```
+
+Note: `.env.local` contains local credentials and must never be committed.
+
+### Getting Started
+
+Clone the repository:
+
+```bash
+git clone https://github.com/Chiranth1349/Dexter-.git
+```
+
+Navigate to the application:
+
+```bash
+cd Dexter-/gridline-app
+```
+
+Install dependencies:
+
+```bash
+npm install
+```
+
+Create a `.env.local` file in the `gridline-app` directory:
+
+```env
+NEXT_PUBLIC_SUPABASE_URL=your_supabase_project_url
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your_publishable_key
+```
+
+Start the development server:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000 in your browser.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Development Status
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+The project is under active development. Authentication integration, role-based access control, business modules, database integration and deployment are ongoing tasks.
 
-## Learn More
+### Project Identity
 
-To learn more about Next.js, take a look at the following resources:
+**Repository:** Dexter-
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+**Application:** Gridline
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+**Organization:** Gridline Technologies
