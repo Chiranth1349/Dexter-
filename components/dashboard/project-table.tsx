@@ -4,7 +4,7 @@ import { useMemo, useState, type KeyboardEvent } from "react";
 import { ArrowDownAZ, ArrowUpAZ, ChevronDown, FilterX, Search } from "lucide-react";
 import type { DashboardProject } from "./types";
 
-type SortKey = "name" | "client" | "progress";
+type SortKey = "name" | "client" | "startDate" | "status";
 
 type ProjectTableProps = {
   projects: DashboardProject[];
@@ -29,8 +29,9 @@ export function ProjectTable({ projects, onSelectProject, loadError = false }: P
     });
     return filtered.sort((first, second) => {
       let comparison = 0;
-      if (sortKey === "progress") comparison = (first.progress ?? -1) - (second.progress ?? -1);
-      else comparison = first[sortKey].localeCompare(second[sortKey], undefined, { sensitivity: "base" });
+      const firstValue = first[sortKey] ?? "";
+      const secondValue = second[sortKey] ?? "";
+      comparison = firstValue.localeCompare(secondValue, undefined, { sensitivity: "base" });
       return descending ? -comparison : comparison;
     });
   }, [projects, query, status, sortKey, descending]);
@@ -50,7 +51,7 @@ export function ProjectTable({ projects, onSelectProject, loadError = false }: P
   }
 
   return (
-    <section id="project-table" aria-labelledby="recent-projects-heading" className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <section id="project-table" aria-labelledby="recent-projects-heading" className="app-card">
       <div className="flex flex-col gap-4 border-b border-slate-100 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div>
           <h2 id="recent-projects-heading" className="font-bold text-slate-900">Recent Projects</h2>
@@ -74,7 +75,8 @@ export function ProjectTable({ projects, onSelectProject, loadError = false }: P
             <select value={sortKey} onChange={(event) => setSortKey(event.target.value as SortKey)} className="max-w-[150px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100">
               <option value="name">Sort: project</option>
               <option value="client">Sort: customer</option>
-              <option value="progress">Sort: progress</option>
+              <option value="startDate">Sort: start date</option>
+              <option value="status">Sort: status</option>
             </select>
           </label>
           <button type="button" onClick={() => setDescending((value) => !value)} aria-label={`Sort ${descending ? "ascending" : "descending"}`} title={descending ? "Ascending order" : "Descending order"} className="rounded-lg border border-slate-200 p-2 text-slate-600 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600">
@@ -90,11 +92,11 @@ export function ProjectTable({ projects, onSelectProject, loadError = false }: P
 
       <div className="overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600" tabIndex={0} role="region" aria-label="Recent projects table; scroll horizontally to view all columns">
         <table className="w-full min-w-[680px] text-left text-sm">
-          <thead className="bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+          <thead className="app-table-head text-[10px] font-bold uppercase tracking-wider">
             <tr>
               <th scope="col" className="px-5 py-3.5">Project</th>
               <th scope="col" className="px-5 py-3.5">Customer</th>
-              <th scope="col" className="px-5 py-3.5">Progress</th>
+              <th scope="col" className="px-5 py-3.5">Start date</th>
               <th scope="col" className="px-5 py-3.5">Status</th>
               <th scope="col" className="px-5 py-3.5"><span className="sr-only">Open project details</span></th>
             </tr>
@@ -111,19 +113,9 @@ export function ProjectTable({ projects, onSelectProject, loadError = false }: P
               >
                 <th scope="row" className="px-5 py-4 text-left font-semibold text-slate-800">
                   <span className="decoration-blue-400 decoration-2 underline-offset-4 group-hover:underline">{project.name}</span>
-                  {project.source === "temporary" && <span className="ml-2 whitespace-nowrap rounded-full bg-amber-50 px-2 py-1 text-[10px] font-semibold text-amber-700">Session only</span>}
                 </th>
                 <td className="px-5 py-4 text-slate-600">{project.client}</td>
-                <td className="min-w-36 px-5 py-4">
-                  {typeof project.progress === "number" ? (
-                    <div className="flex items-center gap-2" aria-label={`Progress ${project.progress}%`}>
-                      <div className="h-2 w-24 overflow-hidden rounded-full bg-slate-100">
-                        <div className="h-full rounded-full bg-blue-600 transition-[width]" style={{ width: `${Math.max(0, Math.min(100, project.progress))}%` }} />
-                      </div>
-                      <span className="text-xs tabular-nums text-slate-500">{project.progress}%</span>
-                    </div>
-                  ) : <span className="text-xs text-slate-400">Not provided</span>}
-                </td>
+                <td className="px-5 py-4 text-slate-600">{project.startDate ? new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${project.startDate}T00:00:00Z`)) : <span className="text-xs text-slate-400">Not set</span>}</td>
                 <td className="px-5 py-4"><StatusBadge status={project.status} /></td>
                 <td className="px-4 py-4 text-right text-slate-400"><ChevronDown size={16} className="-rotate-90" aria-hidden="true" /></td>
               </tr>

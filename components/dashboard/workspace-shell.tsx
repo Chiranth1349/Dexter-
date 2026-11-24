@@ -2,18 +2,17 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import {
-  BarChart3, BriefcaseBusiness, ChevronLeft, ChevronRight, ClipboardList,
-  FileText, LayoutDashboard, LogOut, Menu, Package, Receipt, Settings, Users, X,
+  Bell, UserRound, Palette, BarChart3, BriefcaseBusiness, CalendarDays, Check, ChevronLeft, ChevronRight, ClipboardList, ListChecks,
+  FileText, LayoutDashboard, LogOut, Menu, Monitor, Moon, Package, Receipt, Settings, Sun, Users, X,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { CreateProjectModal } from "./create-project-modal";
+import { canAccessRoute, hasPermission } from "@/lib/auth/permissions";
 import { GlobalSearch } from "./global-search";
 import { NotificationDropdown } from "./notification-dropdown";
 import { ProjectDetailDialog } from "./project-detail-dialog";
-import { sampleActivities, sampleProjects } from "./sample-data";
-import type { DashboardIdentity, DashboardProject, SearchSelection } from "./types";
+import type { DashboardActivity, DashboardIdentity, DashboardProject, SearchSelection } from "./types";
 
 const navigation = [
   { label: "Overview", href: "/", icon: LayoutDashboard },
@@ -21,16 +20,41 @@ const navigation = [
   { label: "Sales & Quotations", href: "/sales-quotations", icon: FileText },
   { label: "Tenders", href: "/tenders", icon: ClipboardList },
   { label: "Projects", href: "/projects", icon: BriefcaseBusiness },
+  { label: "Tasks", href: "/tasks", icon: ListChecks },
+  { label: "Site Visits", href: "/site-visits", icon: CalendarDays },
   { label: "Materials", href: "/materials", icon: Package },
   { label: "Finance", href: "/finance", icon: Receipt },
   { label: "Reports", href: "/reports", icon: BarChart3 },
 ];
 
+type ThemePreference = "system" | "light" | "dark";
+const THEME_STORAGE_KEY = "gridline-theme";
+const THEME_CHANGE_EVENT = "gridline-theme-change";
+
+function savedThemePreference(): ThemePreference {
+  const preference = document.documentElement.dataset.preference;
+  return preference === "light" || preference === "dark" ? preference : "system";
+}
+
+function subscribeThemePreference(onChange: () => void) {
+  window.addEventListener(THEME_CHANGE_EVENT, onChange);
+  window.addEventListener("storage", onChange);
+  return () => {
+    window.removeEventListener(THEME_CHANGE_EVENT, onChange);
+    window.removeEventListener("storage", onChange);
+  };
+}
+
 type DashboardWorkspaceValue = {
   identity: DashboardIdentity;
   projects: DashboardProject[];
-  temporaryProjects: DashboardProject[];
-  openCreateProject: () => void;
+  setProjects: Dispatch<SetStateAction<DashboardProject[]>>;
+  activities: DashboardActivity[];
+  setActivities: Dispatch<SetStateAction<DashboardActivity[]>>;
+  activityAvailable: boolean;
+  setActivityAvailable: Dispatch<SetStateAction<boolean>>;
+  activityError: boolean;
+  setActivityError: Dispatch<SetStateAction<boolean>>;
   selectProject: (project: DashboardProject) => void;
 };
 
@@ -45,26 +69,46 @@ export function useDashboardWorkspace() {
 export function WorkspaceShell({ identity, children }: { identity: DashboardIdentity; children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const [projects, setProjects] = useState(sampleProjects);
+  const [projects, setProjects] = useState<DashboardProject[]>([]);
+  const [activities, setActivities] = useState<DashboardActivity[]>([]);
+  const [activityAvailable, setActivityAvailable] = useState(false);
+  const [activityError, setActivityError] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
-  const [createProjectOpen, setCreateProjectOpen] = useState(false);
   const [detailSelection, setDetailSelection] = useState<SearchSelection | null>(null);
-  const [feedback, setFeedback] = useState("");
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const notificationButton = useRef<HTMLButtonElement>(null);
+  const appearanceButton = useRef<HTMLButtonElement>(null);
+  const themePreference = useSyncExternalStore(subscribeThemePreference, savedThemePreference, () => "system");
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState("");
   const mobileNavigationRef = useRef<HTMLElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const profileButtonRef = useRef<HTMLButtonElement>(null);
   const profileMenuRef = useRef<HTMLDivElement>(null);
-  const customerNames = useMemo(() => Array.from(new Set(projects.map((project) => project.client))), [projects]);
+  const visibleNavigation = navigation.filter((item) => item.href === "/tasks"
+    ? hasPermission(identity.roles, "tasks:read")
+    : item.href === "/site-visits"
+      ? hasPermission(identity.roles, "site_visits:read")
+      : item.href === "/finance"
+        ? hasPermission(identity.roles, "expenses:read")
+    : canAccessRoute(identity.roles, item.href));
+  const canOpenSettings = canAccessRoute(identity.roles, "/settings");
   const compactSidebar = sidebarCollapsed && !mobileNavigationOpen;
-  const currentPage = [...navigation, { label: "Settings", href: "/settings", icon: Settings }].find((item) => item.href === pathname) ?? navigation[0];
 
+  function chooseTheme(preference: ThemePreference) {
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, preference);
+    } catch {
+      // Keep the current-session choice when browser storage is unavailable.
+    }
+    window.dispatchEvent(new CustomEvent(THEME_CHANGE_EVENT, { detail: preference }));
+  }
   useEffect(() => {
     if (!profileMenuOpen) return;
 
+    profileMenuRef.current?.querySelector<HTMLElement>('[aria-checked="true"], [role="menuitem"]')?.focus();
     function handlePointerDown(event: PointerEvent) {
       if (event.target instanceof Node && !profileMenuRef.current?.contains(event.target) && !profileButtonRef.current?.contains(event.target)) {
         setProfileMenuOpen(false);
@@ -82,7 +126,12 @@ export function WorkspaceShell({ identity, children }: { identity: DashboardIden
       document.removeEventListener("pointerdown", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [profileMenuOpen]);
+  }, [profileMenuOpen, appearanceOpen]);
+
+  function closeAccountMenu() {
+    setProfileMenuOpen(false);
+    setMobileNavigationOpen(false);
+  }
 
   async function handleSignOut() {
     setSigningOut(true);
@@ -107,6 +156,8 @@ export function WorkspaceShell({ identity, children }: { identity: DashboardIden
     if (!mobileNavigationOpen) return;
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const menuButton = menuButtonRef.current;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     mobileNavigationRef.current?.querySelector<HTMLElement>("a[href], button:not([disabled])")?.focus();
 
     function handleKeyDown(event: globalThis.KeyboardEvent) {
@@ -131,14 +182,10 @@ export function WorkspaceShell({ identity, children }: { identity: DashboardIden
     document.addEventListener("keydown", handleKeyDown);
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
+      document.body.style.overflow = previousOverflow;
       (previousFocus ?? menuButton)?.focus();
     };
   }, [mobileNavigationOpen]);
-
-  async function addTemporaryProject(project: Omit<DashboardProject, "id">) {
-    setProjects((current) => [{ ...project, id: `temporary-${crypto.randomUUID()}`, source: "temporary" }, ...current]);
-    setFeedback("Project added for this session only. It will disappear when you reload the page.");
-  }
 
   function selectProject(project: DashboardProject) {
     setDetailSelection({ type: "project", project });
@@ -147,21 +194,26 @@ export function WorkspaceShell({ identity, children }: { identity: DashboardIden
   const workspaceValue = useMemo<DashboardWorkspaceValue>(() => ({
     identity,
     projects,
-    temporaryProjects: projects.filter((project) => project.source === "temporary"),
-    openCreateProject: () => setCreateProjectOpen(true),
+    setProjects,
+    activities,
+    setActivities,
+    activityAvailable,
+    setActivityAvailable,
+    activityError,
+    setActivityError,
     selectProject,
-  }), [identity, projects]);
+  }), [identity, projects, activities, activityAvailable, activityError]);
 
   return (
     <DashboardWorkspaceContext.Provider value={workspaceValue}>
-      <div className="min-h-screen bg-[#f5f7fb] text-slate-800">
+      <div className="app-shell">
         {mobileNavigationOpen && <button type="button" aria-label="Close navigation drawer" onClick={() => setMobileNavigationOpen(false)} className="fixed inset-0 z-40 bg-slate-950/40 backdrop-blur-[1px] lg:hidden" />}
 
         <aside
           ref={mobileNavigationRef}
           id="dashboard-navigation"
           aria-label="Main navigation"
-          className={`fixed left-0 top-0 z-20 h-dvh flex-col border-r border-slate-200 bg-white shadow-xl transition-[width,transform] duration-300 motion-reduce:transition-none lg:flex lg:shadow-none ${mobileNavigationOpen ? "z-50 flex w-72 translate-x-0" : "hidden -translate-x-full lg:translate-x-0"} ${sidebarCollapsed ? "lg:w-20" : "lg:w-64"}`}
+          className={`app-sidebar fixed left-0 top-0 z-20 h-dvh flex-col border-r transition-[width,transform] duration-200 motion-reduce:transition-none lg:flex lg:shadow-none ${mobileNavigationOpen ? "z-50 flex w-[min(18rem,calc(100vw-1.5rem))] translate-x-0" : "hidden -translate-x-full lg:translate-x-0"} ${sidebarCollapsed ? "lg:w-20" : "lg:w-64"}`}
         >
           <div className={`flex h-20 shrink-0 items-center border-b border-slate-100 ${compactSidebar ? "justify-center px-3" : "justify-between px-5"}`}>
             <Link href="/" onClick={() => setMobileNavigationOpen(false)} aria-label="Gridline overview" className="flex min-w-0 items-center gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600">
@@ -176,13 +228,13 @@ export function WorkspaceShell({ identity, children }: { identity: DashboardIden
 
           <div className="flex-1 overflow-y-auto px-3 py-6">
             {!compactSidebar && <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">Workspace</p>}
-            <nav aria-label="Workspace" className="space-y-1">
-              {navigation.map((item) => {
+            <nav aria-label="Workspace" className="space-y-1.5">
+              {visibleNavigation.map((item) => {
                 const Icon = item.icon;
                 const active = pathname === item.href;
                 return (
-                  <Link key={item.href} href={item.href} onClick={() => setMobileNavigationOpen(false)} aria-current={active ? "page" : undefined} title={compactSidebar ? item.label : undefined} className={`flex items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${compactSidebar ? "justify-center" : ""} ${active ? "bg-blue-50 font-semibold text-blue-700" : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"}`}>
-                    <Icon size={19} aria-hidden="true" />{!compactSidebar && <span>{item.label}</span>}
+                  <Link key={item.href} href={item.href} onClick={() => setMobileNavigationOpen(false)} aria-current={active ? "page" : undefined} title={compactSidebar ? item.label : undefined} className={`app-nav-link group flex min-h-11 items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${compactSidebar ? "justify-center" : ""}`}>
+                    <Icon size={18} className="shrink-0 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />{!compactSidebar && <span>{item.label}</span>}
                   </Link>
                 );
               })}
@@ -190,14 +242,14 @@ export function WorkspaceShell({ identity, children }: { identity: DashboardIden
           </div>
 
           <div className="shrink-0 border-t border-slate-100 p-3">
-            <Link href="/settings" onClick={() => setMobileNavigationOpen(false)} aria-current={pathname === "/settings" ? "page" : undefined} title={compactSidebar ? "Settings" : undefined} className={`flex items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${compactSidebar ? "justify-center" : ""} ${pathname === "/settings" ? "bg-blue-50 font-semibold text-blue-700" : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"}`}>
+            {canOpenSettings && <Link href="/settings" onClick={() => setMobileNavigationOpen(false)} aria-current={pathname === "/settings" ? "page" : undefined} title={compactSidebar ? "Settings" : undefined} className={`app-nav-link flex min-h-11 items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${compactSidebar ? "justify-center" : ""}`}>
               <Settings size={19} aria-hidden="true" />{!compactSidebar && <span>Settings</span>}
-            </Link>
+            </Link>}
             <div className="relative mt-2">
               <button
                 ref={profileButtonRef}
                 type="button"
-                onClick={() => { setSignOutError(""); setProfileMenuOpen((open) => !open); }}
+                onClick={() => { setAppearanceOpen(false); setSignOutError(""); setProfileMenuOpen((open) => !open); }}
                 aria-label={`User menu for ${identity.displayName}`}
                 aria-haspopup="true"
                 aria-expanded={profileMenuOpen}
@@ -210,15 +262,74 @@ export function WorkspaceShell({ identity, children }: { identity: DashboardIden
                 {!compactSidebar && <ChevronRight size={15} className={`shrink-0 text-slate-400 transition-transform ${profileMenuOpen ? "rotate-[-90deg]" : "rotate-90"}`} aria-hidden="true" />}
               </button>
               {profileMenuOpen && (
-                <div ref={profileMenuRef} id="sidebar-profile-menu" role="menu" aria-label="User profile options" className={`absolute bottom-full z-[70] mb-2 rounded-xl border border-slate-200 bg-white p-2 shadow-xl ${compactSidebar ? "left-0 w-64" : "inset-x-0"}`}>
-                  <div className="border-b border-slate-100 px-3 py-2.5">
-                    <p className="truncate text-sm font-semibold text-slate-900">{identity.displayName}</p>
-                    <p className="mt-0.5 break-words text-xs text-slate-500">{identity.roleLabel}</p>
-                  </div>
+                <div ref={profileMenuRef} id="sidebar-profile-menu" role="menu" aria-label={appearanceOpen ? "Appearance" : "Account"} className={`account-menu absolute bottom-full z-[70] mb-2 max-h-[calc(100dvh-5.5rem)] w-[min(19rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-xl ${compactSidebar ? "left-0" : "inset-x-0 lg:w-[19rem]"}`}
+                  onBlur={(event) => { if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget) && event.relatedTarget !== profileButtonRef.current) setProfileMenuOpen(false); }}
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape" || (appearanceOpen && event.key === "ArrowLeft")) {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      if (appearanceOpen) {
+                        setAppearanceOpen(false);
+                        requestAnimationFrame(() => appearanceButton.current?.focus());
+                      } else {
+                        setProfileMenuOpen(false);
+                        profileButtonRef.current?.focus();
+                      }
+                      return;
+                    }
+                    const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[role^="menuitem"]:not(:disabled)'));
+                    const index = items.indexOf(document.activeElement as HTMLElement);
+                    const next = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: items.length - 1 }[event.key];
+                    if (next !== undefined) {
+                      event.preventDefault();
+                      items[(next + items.length) % items.length]?.focus();
+                    }
+                  }}>
+                  {appearanceOpen ? <>
+                    <div className="account-menu-heading">
+                      <button type="button" role="menuitem" aria-label="Back to account menu" onClick={() => { setAppearanceOpen(false); requestAnimationFrame(() => appearanceButton.current?.focus()); }}>
+                        <ChevronLeft aria-hidden="true" /><span>Appearance</span>
+                      </button>
+                      <p>Choose how Gridline looks on this device.</p>
+                    </div>
+                    {([
+                      ["light", "Light", "Bright interface", Sun],
+                      ["dark", "Dark", "AMOLED black interface", Moon],
+                      ["system", "System", "Follow device appearance", Monitor],
+                    ] as const).map(([value, label, description, Icon]) => (
+                      <button type="button" key={value} role="menuitemradio" aria-checked={themePreference === value} onClick={() => chooseTheme(value)}>
+                        <span className="account-menu-icon"><Icon aria-hidden="true" /></span>
+                        <span className="account-menu-copy"><span>{label}</span><small>{description}</small></span>
+                        <span className="account-menu-indicator">{themePreference === value && <Check aria-label="Selected" />}</span>
+                      </button>
+                    ))}
+                  </> : <>
+                    <div className="account-menu-profile">
+                      <span className="account-menu-avatar" aria-hidden="true">{identity.initials}</span>
+                      <div className="min-w-0">
+                        <strong>{identity.fullName || identity.displayName}</strong>
+                        <small>{identity.email || "Email unavailable"}</small>
+                        <small>{identity.roleLabel}</small>
+                      </div>
+                    </div>
+                    {canOpenSettings && <>
+                      <Link role="menuitem" href="/settings#profile-heading" onClick={closeAccountMenu}><span className="account-menu-icon"><UserRound aria-hidden="true" /></span><span className="account-menu-copy">My Profile</span></Link>
+                      <Link role="menuitem" href="/settings" onClick={closeAccountMenu}><span className="account-menu-icon"><Settings aria-hidden="true" /></span><span className="account-menu-copy">Account Settings</span></Link>
+                    </>}
+                    <button type="button" ref={appearanceButton} role="menuitem" aria-haspopup="menu" onKeyDown={(event) => { if (event.key === "ArrowRight") setAppearanceOpen(true); }} onClick={() => setAppearanceOpen(true)}><span className="account-menu-icon"><Palette aria-hidden="true" /></span><span className="account-menu-copy">Appearance</span><ChevronRight className="account-menu-chevron" aria-hidden="true" /></button>
+                    <button type="button" role="menuitem" onClick={() => {
+                      closeAccountMenu();
+                      requestAnimationFrame(() => {
+                        notificationButton.current?.focus();
+                        if (notificationButton.current?.getAttribute("aria-expanded") === "false") notificationButton.current.click();
+                      });
+                    }}><span className="account-menu-icon"><Bell aria-hidden="true" /></span><span className="account-menu-copy">Notifications</span></button>
+                    <div role="separator" className="account-menu-separator" />
                   {signOutError && <p role="alert" className="mx-2 mt-2 rounded-lg bg-rose-50 px-2.5 py-2 text-xs text-rose-700">{signOutError}</p>}
-                  <button type="button" role="menuitem" onClick={handleSignOut} disabled={signingOut} className="mt-1 flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-rose-700 transition hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 disabled:cursor-wait disabled:opacity-60">
+                  <button type="button" role="menuitem" onClick={handleSignOut} disabled={signingOut} className="account-menu-logout">
                     <LogOut size={16} aria-hidden="true" />{signingOut ? "Logging out…" : "Logout"}
                   </button>
+                  </>}
                 </div>
               )}
             </div>
@@ -226,19 +337,16 @@ export function WorkspaceShell({ identity, children }: { identity: DashboardIden
         </aside>
 
         <main className={`min-h-screen transition-[margin] duration-300 motion-reduce:transition-none ${sidebarCollapsed ? "lg:ml-20" : "lg:ml-64"}`}>
-          <header className="sticky top-0 z-30 flex min-h-18 items-center gap-3 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur md:px-7">
+          <header className="app-topbar sticky top-0 z-30 flex min-h-16 items-center gap-3 border-b px-4 py-3 md:px-7">
             <button ref={menuButtonRef} type="button" onClick={() => setMobileNavigationOpen(true)} aria-label="Open navigation" aria-expanded={mobileNavigationOpen} aria-controls="dashboard-navigation" className="shrink-0 rounded-xl p-2 text-slate-600 transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 lg:hidden"><Menu size={21} aria-hidden="true" /></button>
-            <div className="hidden shrink-0 sm:block"><p className="text-[11px] text-slate-400">Workspace / {currentPage.label}</p><h1 className="text-base font-bold text-slate-900">{currentPage.label === "Overview" ? "Dashboard" : currentPage.label}</h1></div>
-            {pathname === "/" ? <GlobalSearch projects={projects} onSelect={(selection) => setDetailSelection(selection)} /> : <div className="min-w-0 flex-1 sm:hidden"><p className="truncate text-sm font-semibold text-slate-800">{currentPage.label}</p></div>}
-            <NotificationDropdown activities={sampleActivities} align={pathname === "/" ? "right" : "left"} />
+            {pathname === "/" ? <GlobalSearch projects={projects} onSelect={(selection) => setDetailSelection(selection)} /> : <div className="hidden min-w-0 flex-1 sm:block"><p className="text-sm font-semibold tracking-tight text-slate-800">Gridline Workspace</p><p className="mt-0.5 text-[11px] text-slate-500">Project operations</p></div>}
+            <NotificationDropdown triggerRef={notificationButton} activities={activities} available={activityAvailable} error={activityError} align={pathname === "/" ? "right" : "left"} />
             <div className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-100 text-xs font-bold text-blue-700 sm:flex" aria-label={`Signed in as ${identity.displayName}`} title={identity.displayName}>{identity.initials}</div>
           </header>
 
           {children}
         </main>
 
-        {feedback && <div role="status" aria-live="polite" className="fixed bottom-4 left-4 right-4 z-[60] mx-auto flex max-w-xl items-start justify-between gap-4 rounded-xl border border-emerald-200 bg-white px-4 py-3 text-sm text-emerald-800 shadow-lg sm:left-auto sm:right-6"><span>{feedback}</span><button type="button" onClick={() => setFeedback("")} aria-label="Dismiss message" className="rounded-md p-1 text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"><X size={16} aria-hidden="true" /></button></div>}
-        {createProjectOpen && <CreateProjectModal customers={customerNames} onClose={() => setCreateProjectOpen(false)} onCreate={addTemporaryProject} />}
         <ProjectDetailDialog selection={detailSelection} projects={projects} onClose={() => setDetailSelection(null)} onSelectProject={selectProject} />
       </div>
     </DashboardWorkspaceContext.Provider>

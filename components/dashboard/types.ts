@@ -2,28 +2,70 @@ export type DashboardProject = {
   id: string;
   name: string;
   client: string;
-  progress?: number;
   status: string;
-  location?: string;
-  startDate?: string;
+  startDate: string | null;
   description?: string;
-  source?: "database" | "temporary" | "sample";
+  location?: string;
 };
 
-export type DashboardData = {
-  customerCount: number | null;
-  customerCountError: boolean;
-  projectCount: number | null;
-  projectCountError: boolean;
-  recentProjects: DashboardProject[];
-  recentProjectsError: boolean;
-  customerLookupError: boolean;
+export type DashboardMetric = {
+  available: boolean;
+  error: boolean;
+  value: number | null;
+};
+
+export type DashboardChartDatum = { name: string; value: number };
+
+export type DashboardTask = {
+  id: string;
+  title: string;
+  status: string | null;
+  dueDate: string;
+  projectName: string | null;
 };
 
 export type DashboardActivity = {
+  id: string;
   title: string;
   detail: string;
-  time: string;
+  occurredAt: string;
+};
+
+export type DashboardData = {
+  customers: DashboardMetric;
+  projects: {
+    available: boolean;
+    total: DashboardMetric;
+    ongoing: DashboardMetric;
+    completed: DashboardMetric;
+    statusDistribution: DashboardChartDatum[];
+    statusError: boolean;
+    recent: DashboardProject[];
+    recentError: boolean;
+    customerLookupError: boolean;
+  };
+  tasks: {
+    available: boolean;
+    error: boolean;
+    pending: DashboardMetric;
+    overdue: DashboardMetric;
+    statusDistribution: DashboardChartDatum[];
+    upcoming: DashboardTask[];
+    overdueItems: DashboardTask[];
+    projectLookupError: boolean;
+  };
+  expenses: {
+    available: boolean;
+    error: boolean;
+    count: DashboardMetric;
+    total: DashboardMetric;
+    categoryBreakdown: DashboardChartDatum[];
+  };
+  activity: {
+    available: boolean;
+    error: boolean;
+    items: DashboardActivity[];
+  };
 };
 
 export type DashboardIdentity = {

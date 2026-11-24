@@ -1,0 +1,1 @@
+export default function Loading(){return <div className="app-page space-y-6" role="status"><span className="sr-only">Loading inventory</span><div className="h-16 animate-pulse rounded-xl bg-slate-200"/><div className="h-96 animate-pulse rounded-2xl bg-white"/></div>}

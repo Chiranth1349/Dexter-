@@ -1,16 +1,15 @@
 "use client";
 
 import { useDashboardWorkspace } from "@/components/dashboard/workspace-shell";
+import { PageHeading } from "@/components/ui/page-heading";
 
 export function SettingsProfile() {
   const { identity } = useDashboardWorkspace();
 
   return (
-    <div className="space-y-6 p-4 sm:p-6 md:p-8">
+    <div className="app-page space-y-6">
       <section>
-        <p className="text-xs font-semibold text-blue-700">Account</p>
-        <h2 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">Settings</h2>
-        <p className="mt-2 text-sm text-slate-500">Your profile information and assigned application roles.</p>
+        <PageHeading title="Settings" description="Your profile information and assigned application roles." />
       </section>
 
       {!identity.profileAvailable && (

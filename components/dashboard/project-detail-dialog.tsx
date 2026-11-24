@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, CalendarDays, MapPin, TrendingUp } from "lucide-react";
+import { Building2, CalendarDays } from "lucide-react";
 import { Dialog } from "./dialog";
 import { StatusBadge } from "./project-table";
 import type { DashboardProject, SearchSelection } from "./types";
@@ -28,23 +28,11 @@ export function ProjectDetailDialog({ selection, projects, onClose, onSelectProj
 
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={project.status} />
-            {project.progress !== undefined && <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600"><TrendingUp size={13} aria-hidden="true" />{project.progress}% progress</span>}
           </div>
-
-          {project.progress !== undefined && (
-            <div>
-              <div className="mb-1.5 flex justify-between text-xs text-slate-500"><span>Progress</span><span>{project.progress}%</span></div>
-              <div className="h-2.5 overflow-hidden rounded-full bg-slate-100">
-                <div className="h-full rounded-full bg-blue-600" style={{ width: `${Math.max(0, Math.min(100, project.progress))}%` }} />
-              </div>
-            </div>
-          )}
 
           <dl className="grid gap-3 rounded-2xl bg-slate-50 p-4 sm:grid-cols-2">
             <DetailField icon={<Building2 size={15} />} label="Customer" value={project.client} />
-            {project.location && <DetailField icon={<MapPin size={15} />} label="Location" value={project.location} />}
             {project.startDate && <DetailField icon={<CalendarDays size={15} />} label="Start date" value={formatDate(project.startDate)} />}
-            {!project.progress && project.progress !== 0 && <DetailField icon={<TrendingUp size={15} />} label="Progress" value="Not available for this project record" />}
           </dl>
 
           {project.description && (
@@ -69,7 +57,7 @@ export function ProjectDetailDialog({ selection, projects, onClose, onSelectProj
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-violet-700">Available customer record</p>
             <h3 className="mt-1 text-lg font-bold text-slate-900">{selection.customerName}</h3>
-            <p className="mt-1 text-xs text-slate-500">This name is available as a client on sample project records. No other customer details are loaded.</p>
+            <p className="mt-1 text-xs text-slate-500">This name appears as a customer on recent project records. No other customer details are loaded.</p>
           </div>
         </div>
         <div>
@@ -82,7 +70,7 @@ export function ProjectDetailDialog({ selection, projects, onClose, onSelectProj
               {customerProjects.map((project) => (
                 <li key={project.id}>
                   <button type="button" onClick={() => onSelectProject(project)} className="flex w-full items-center justify-between gap-3 rounded-xl border border-slate-200 px-3 py-3 text-left transition hover:border-blue-200 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600">
-                    <span className="min-w-0"><span className="block truncate text-sm font-semibold text-slate-800">{project.name}</span><span className="mt-1 block text-xs text-slate-500">{project.progress === undefined ? "Progress not provided" : `${project.progress}% progress`}</span></span>
+                    <span className="min-w-0"><span className="block truncate text-sm font-semibold text-slate-800">{project.name}</span><span className="mt-1 block text-xs text-slate-500">{project.status}</span></span>
                     <StatusBadge status={project.status} />
                   </button>
                 </li>
@@ -100,6 +88,6 @@ function DetailField({ icon, label, value }: { icon: React.ReactNode; label: str
 }
 
 function formatDate(value: string) {
-  const date = new Date(`${value}T00:00:00`);
-  return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(date);
+  const date = new Date(value.includes("T") ? value : `${value}T00:00:00Z`);
+  return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" }).format(date);
 }

@@ -1,8 +1,12 @@
 "use client";
 
-import { useMemo, useState, type KeyboardEvent } from "react";
-import { Building2, Mail, MapPin, Phone, Search, UserRound, Users, X } from "lucide-react";
+import { useMemo, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useRouter } from "next/navigation";
+import { AlertCircle, Building2, Mail, MapPin, Pencil, Phone, Plus, Search, Trash2, UserRound, Users, X } from "lucide-react";
 import { Dialog } from "@/components/dashboard/dialog";
+import { DirectoryToolbar } from "@/components/ui/directory-toolbar";
+import { ModuleHeader } from "@/components/ui/module-header";
+import { createCustomer, deleteCustomer, updateCustomer, type CustomerActionResult, type CustomerInput } from "@/app/(workspace)/customers/actions";
 
 export type CustomerRecord = {
   id: string;
@@ -15,13 +19,40 @@ export type CustomerRecord = {
   created_at: string | null;
 };
 
-export function CustomerList({ customers, loadError }: { customers: CustomerRecord[]; loadError: boolean }) {
+type CustomerPermissions = { create: boolean; update: boolean; delete: boolean };
+type CustomerFormValues = CustomerInput;
+
+const emptyForm: CustomerFormValues = {
+  name: "",
+  company_name: "",
+  contact_person: "",
+  email: "",
+  phone: "",
+  address: "",
+};
+
+export function CustomerList({
+  customers,
+  loadError,
+  permissions,
+}: {
+  customers: CustomerRecord[];
+  loadError: boolean;
+  permissions: CustomerPermissions;
+}) {
+  const router = useRouter();
   const [query, setQuery] = useState("");
   const [selectedCustomer, setSelectedCustomer] = useState<CustomerRecord | null>(null);
+  const [formTarget, setFormTarget] = useState<CustomerRecord | null | undefined>(undefined);
+  const [deletingCustomer, setDeletingCustomer] = useState<CustomerRecord | null>(null);
+  const [deleteError, setDeleteError] = useState("");
+  const [deleting, setDeleting] = useState(false);
+  const [notice, setNotice] = useState("");
+
   const filteredCustomers = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase();
     if (!normalized) return customers;
-    return customers.filter((customer) => [customer.name, customer.company_name, customer.contact_person, customer.email, customer.phone]
+    return customers.filter((customer) => [customer.name, customer.company_name, customer.email, customer.contact_person]
       .some((value) => value?.toLocaleLowerCase().includes(normalized)));
   }, [customers, query]);
 
@@ -32,32 +63,55 @@ export function CustomerList({ customers, loadError }: { customers: CustomerReco
     }
   }
 
-  return (
-    <div className="space-y-6 p-4 sm:p-6 md:p-8">
-      <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div><p className="text-xs font-semibold text-blue-700">Workspace / Customers</p><h2 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">Customers</h2><p className="mt-2 text-sm text-slate-500">Customer records visible to your account.</p></div>
-        <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
-          <span className="rounded-xl bg-blue-50 p-2.5 text-blue-700"><Users size={19} aria-hidden="true" /></span>
-          <span><span className="block text-xs font-medium text-slate-500">Customer count</span><span className="block text-xl font-bold text-slate-900">{loadError ? "—" : customers.length}</span></span>
-        </div>
-      </section>
+  async function confirmDelete() {
+    if (!deletingCustomer) return;
+    setDeleting(true);
+    setDeleteError("");
+    const result = await deleteCustomer(deletingCustomer.id);
+    setDeleting(false);
+    if (!result.ok) {
+      setDeleteError(result.message);
+      return;
+    }
+    setDeletingCustomer(null);
+    setNotice(`${deletingCustomer.name} was deleted.`);
+    router.refresh();
+  }
 
-      <section aria-label="Customer records" className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="flex flex-col gap-3 border-b border-slate-100 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-          <div><h3 className="font-bold text-slate-900">Customer directory</h3><p className="mt-1 text-xs text-slate-500">{loadError ? "Records are unavailable" : `Showing ${filteredCustomers.length} of ${customers.length} customers`}</p></div>
-          <label className="relative w-full sm:max-w-xs"><span className="sr-only">Search customers</span><Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" /><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search name, company or contact" className="w-full rounded-xl border border-slate-200 py-2.5 pl-9 pr-9 text-sm outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100" />{query && <button type="button" onClick={() => setQuery("")} aria-label="Clear customer search" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"><X size={15} aria-hidden="true" /></button>}</label>
-        </div>
+  async function saveCustomer(values: CustomerInput): Promise<CustomerActionResult> {
+    const result = formTarget
+      ? await updateCustomer(formTarget.id, values)
+      : await createCustomer(values);
+    if (result.ok) {
+      const message = formTarget ? `${formTarget.name} was updated.` : `${values.name.trim()} was added.`;
+      setFormTarget(undefined);
+      setNotice(message);
+      router.refresh();
+    }
+    return result;
+  }
+
+  return (
+    <div className="app-page space-y-6">
+      <ModuleHeader title="Customers" description="Customer records visible to your account." countLabel="Customer count" count={loadError ? "—" : customers.length} icon={Users} action={permissions.create ? { label: "Add customer", onClick: () => { setNotice(""); setFormTarget(null); } } : undefined} />
+
+      {notice && <p role="status" className="app-feedback app-feedback-success">{notice}</p>}
+
+      <section aria-label="Customer records" className="app-card">
+        <DirectoryToolbar title="Customer directory" summary={loadError ? "Records are unavailable" : `Showing ${filteredCustomers.length} of ${customers.length} customers`} inline>
+          <label className="app-filter-control relative"><span className="sr-only">Search customers by name, company, email or contact person</span><Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" /><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search customers" className="app-control w-full py-2.5 pl-9 pr-9 text-sm" />{query && <button type="button" onClick={() => setQuery("")} aria-label="Clear customer search" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"><X size={15} aria-hidden="true" /></button>}</label>
+        </DirectoryToolbar>
 
         {loadError ? (
-          <div role="alert" className="px-5 py-14 text-center"><p className="text-sm font-semibold text-red-800">Customers could not be loaded</p><p className="mt-1 text-xs text-slate-500">Please refresh and try again. Your access is governed by your account’s database permissions.</p></div>
+          <div role="alert" className="px-5 py-14 text-center"><p className="text-sm font-semibold text-red-800">Customers could not be loaded</p><p className="mt-1 text-xs text-slate-500">Please try loading the customer directory again.</p><button type="button" onClick={() => router.refresh()} className="mt-4 rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600">Retry</button></div>
         ) : customers.length === 0 ? (
-          <div className="px-5 py-14 text-center"><span className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-500"><Users size={20} aria-hidden="true" /></span><p className="mt-3 text-sm font-semibold text-slate-800">No customer records yet</p><p className="mt-1 text-xs text-slate-500">Customers available to your account will appear here.</p></div>
+          <div className="px-5 py-14 text-center"><span className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-500"><Users size={20} aria-hidden="true" /></span><p className="mt-3 text-sm font-semibold text-slate-800">No customer records yet</p><p className="mt-1 text-xs text-slate-500">Customers available to your account will appear here.</p>{permissions.create && <button type="button" onClick={() => setFormTarget(null)} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800"><Plus size={16} aria-hidden="true" />Add the first customer</button>}</div>
         ) : filteredCustomers.length === 0 ? (
-          <div className="px-5 py-12 text-center"><p className="text-sm font-semibold text-slate-800">No matching customers</p><p className="mt-1 text-xs text-slate-500">Try another name, company or contact detail.</p><button type="button" onClick={() => setQuery("")} className="mt-3 rounded-lg px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-50">Clear search</button></div>
+          <div className="px-5 py-12 text-center"><p className="text-sm font-semibold text-slate-800">No matching customers</p><p className="mt-1 text-xs text-slate-500">Try another name, company, email or contact person.</p><button type="button" onClick={() => setQuery("")} className="mt-3 rounded-lg px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-50">Clear search</button></div>
         ) : (
-          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Customer directory; scroll horizontally to view all columns">
-            <table className="w-full min-w-[720px] text-left text-sm">
-              <thead className="bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-400"><tr><th scope="col" className="px-5 py-3.5">Customer</th><th scope="col" className="px-5 py-3.5">Contact person</th><th scope="col" className="px-5 py-3.5">Email</th><th scope="col" className="px-5 py-3.5">Phone</th><th scope="col" className="px-5 py-3.5"><span className="sr-only">Details</span></th></tr></thead>
+          <div className="app-table-scroll" tabIndex={0} role="region" aria-label="Customer directory; scroll horizontally to view all columns">
+            <table className="app-data-table w-full min-w-[820px] text-left text-sm">
+              <thead className="bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-400"><tr><th scope="col" className="px-5 py-3.5">Customer</th><th scope="col" className="px-5 py-3.5">Contact person</th><th scope="col" className="px-5 py-3.5">Email</th><th scope="col" className="px-5 py-3.5">Phone</th><th scope="col" className="px-5 py-3.5"><span className="sr-only">Actions</span></th></tr></thead>
               <tbody>
                 {filteredCustomers.map((customer) => (
                   <tr key={customer.id} tabIndex={0} aria-label={`${customer.name}${customer.company_name ? `, ${customer.company_name}` : ""}. Open customer details.`} onClick={() => setSelectedCustomer(customer)} onKeyDown={(event) => handleRowKeyDown(event, customer)} className="cursor-pointer border-t border-slate-100 transition hover:bg-blue-50/50 focus-visible:bg-blue-50 focus-visible:outline-none">
@@ -65,14 +119,17 @@ export function CustomerList({ customers, loadError }: { customers: CustomerReco
                     <td className="px-5 py-4 text-slate-600">{customer.contact_person || "—"}</td>
                     <td className="px-5 py-4 text-slate-600">{customer.email || "—"}</td>
                     <td className="px-5 py-4 text-slate-600">{customer.phone || "—"}</td>
-                    <td className="px-5 py-4 text-right text-slate-400"><span aria-hidden="true">›</span></td>
+                    <td className="px-5 py-4"><div className="flex justify-end gap-1">
+                      {permissions.update && <button type="button" aria-label={`Edit ${customer.name}`} onClick={(event) => { event.stopPropagation(); setNotice(""); setFormTarget(customer); }} className="rounded-lg p-2 text-slate-500 transition hover:bg-white hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"><Pencil size={16} aria-hidden="true" /></button>}
+                      {permissions.delete && <button type="button" aria-label={`Delete ${customer.name}`} onClick={(event) => { event.stopPropagation(); setDeleteError(""); setDeletingCustomer(customer); }} className="rounded-lg p-2 text-slate-500 transition hover:bg-white hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600"><Trash2 size={16} aria-hidden="true" /></button>}
+                    </div></td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         )}
-        {!loadError && customers.length > 0 && <footer className="border-t border-slate-100 px-5 py-3 text-xs text-slate-400">Customer records are loaded from Supabase and filtered by the current database permissions.</footer>}
+        {!loadError && customers.length > 0 && <footer className="border-t border-slate-100 px-5 py-3 text-xs text-slate-400">Customer records are loaded from Supabase and filtered by your account access.</footer>}
       </section>
 
       {selectedCustomer && <Dialog title="Customer details" onClose={() => setSelectedCustomer(null)}>
@@ -87,8 +144,83 @@ export function CustomerList({ customers, loadError }: { customers: CustomerReco
           </dl>
         </div>
       </Dialog>}
+
+      {formTarget !== undefined && <CustomerFormDialog key={formTarget?.id ?? "new-customer"} customer={formTarget} onClose={() => setFormTarget(undefined)} onSave={saveCustomer} />}
+
+      {deletingCustomer && <Dialog title="Delete customer?" onClose={() => { if (!deleting) setDeletingCustomer(null); }}>
+        <div className="space-y-4">
+          <p className="text-sm leading-6 text-slate-600">This will permanently delete <strong className="text-slate-900">{deletingCustomer.name}</strong>. This action cannot be undone.</p>
+          {deleteError && <p role="alert" className="flex items-start gap-2 text-sm text-red-700"><AlertCircle size={17} className="mt-0.5 shrink-0" aria-hidden="true" />{deleteError}</p>}
+          <div className="app-form-actions">
+            <button type="button" disabled={deleting} onClick={() => setDeletingCustomer(null)} className="app-button app-button-secondary">Cancel</button>
+            <button type="button" disabled={deleting} onClick={confirmDelete} className="app-button app-button-danger">{deleting ? "Deleting…" : "Delete customer"}</button>
+          </div>
+        </div>
+      </Dialog>}
     </div>
   );
+}
+
+function CustomerFormDialog({ customer, onClose, onSave }: { customer: CustomerRecord | null; onClose: () => void; onSave: (values: CustomerInput) => Promise<CustomerActionResult> }) {
+  const [form, setForm] = useState<CustomerFormValues>(() => customer ? {
+    name: customer.name,
+    company_name: customer.company_name ?? "",
+    contact_person: customer.contact_person ?? "",
+    email: customer.email ?? "",
+    phone: customer.phone ?? "",
+    address: customer.address ?? "",
+  } : emptyForm);
+  const [submitError, setSubmitError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  function updateField(field: keyof CustomerFormValues, value: string) {
+    setForm((current) => ({ ...current, [field]: value }));
+    setSubmitError("");
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!form.name.trim()) {
+      setSubmitError("Enter a customer name.");
+      return;
+    }
+    if (form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+      setSubmitError("Enter a valid email address or leave the email blank.");
+      return;
+    }
+
+    setSubmitting(true);
+    setSubmitError("");
+    const result = await onSave(form);
+    if (!result.ok) setSubmitError(result.message);
+    setSubmitting(false);
+  }
+
+  return (
+    <Dialog title={customer ? "Edit customer" : "Add customer"} onClose={() => { if (!submitting) onClose(); }} size="large">
+      <form noValidate onSubmit={handleSubmit} className="space-y-4">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField id="customer-name" label="Customer name" required value={form.name} onChange={(value) => updateField("name", value)} placeholder="Customer or account name" />
+          <FormField id="customer-company" label="Company" value={form.company_name} onChange={(value) => updateField("company_name", value)} placeholder="Company name" />
+          <FormField id="customer-contact" label="Contact person" value={form.contact_person} onChange={(value) => updateField("contact_person", value)} placeholder="Full name" />
+          <FormField id="customer-email" label="Email" type="email" value={form.email} onChange={(value) => updateField("email", value)} placeholder="name@example.com" />
+          <FormField id="customer-phone" label="Phone" type="tel" value={form.phone} onChange={(value) => updateField("phone", value)} placeholder="Phone number" />
+          <FormField id="customer-address" label="Address" value={form.address} onChange={(value) => updateField("address", value)} placeholder="Business address" />
+        </div>
+
+        {submitError && <p role="alert" className="flex items-start gap-2 text-sm text-red-700"><AlertCircle size={17} className="mt-0.5 shrink-0" aria-hidden="true" />{submitError}</p>}
+
+        <div className="app-form-actions">
+          <button type="button" disabled={submitting} onClick={onClose} className="app-button app-button-secondary">Cancel</button>
+          <button type="submit" disabled={submitting} className="app-button app-button-primary">{submitting ? "Saving…" : customer ? "Save changes" : "Add customer"}</button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+function FormField({ id, label, value, onChange, type = "text", required = false, placeholder }: { id: string; label: string; value: string; onChange: (value: string) => void; type?: string; required?: boolean; placeholder: string }) {
+  return <div className="min-w-0"><label htmlFor={id} className="mb-1.5 block text-sm font-semibold text-slate-700">{label}{required && <span aria-hidden="true"> <span className="text-red-600">*</span></span>}</label><input id={id} name={id} type={type} required={required} aria-required={required} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} className="app-control px-3 py-2.5 text-sm placeholder:text-slate-400" /></div>;
 }
 
 function DetailField({ icon, label, value }: { icon: React.ReactNode; label: string; value: string | null }) {
@@ -97,5 +229,5 @@ function DetailField({ icon, label, value }: { icon: React.ReactNode; label: str
 
 function formatDate(value: string) {
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(date);
+  return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" }).format(date);
 }
