@@ -74,6 +74,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  // Keep the workspace at least as wide as the device while allowing zoom in.
+  minimumScale: 1,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
