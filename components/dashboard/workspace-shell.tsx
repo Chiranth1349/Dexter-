@@ -335,8 +335,8 @@ export function WorkspaceShell({ identity, children }: { identity: DashboardIden
           </div>
         </aside>
 
-        <main className={`min-h-screen transition-[margin] duration-300 motion-reduce:transition-none ${sidebarCollapsed ? "lg:ml-20" : "lg:ml-64"}`}>
-          <header className="app-topbar sticky top-0 z-30 flex min-h-16 items-center gap-3 border-b px-4 py-3 md:px-7">
+        <main className={`min-h-screen min-w-0 transition-[margin] duration-300 motion-reduce:transition-none ${sidebarCollapsed ? "lg:ml-20" : "lg:ml-64"}`}>
+          <header className="app-topbar sticky top-0 z-30 flex min-h-16 min-w-0 items-center gap-2 border-b px-3 py-3 sm:gap-3 sm:px-4 md:px-7">
             <button ref={menuButtonRef} type="button" onClick={() => setMobileNavigationOpen(true)} aria-label="Open navigation" aria-expanded={mobileNavigationOpen} aria-controls="dashboard-navigation" className="shrink-0 rounded-xl p-2 text-slate-600 transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 lg:hidden"><Menu size={21} aria-hidden="true" /></button>
             {pathname === "/" ? <GlobalSearch projects={projects} onSelect={(selection) => setDetailSelection(selection)} /> : <div className="hidden min-w-0 flex-1 sm:block"><p className="text-sm font-semibold tracking-tight text-slate-800">Gridline Workspace</p><p className="mt-0.5 text-[11px] text-slate-500">Project operations</p></div>}
             <NotificationDropdown triggerRef={notificationButton} activities={activities} available={activityAvailable} error={activityError} align={pathname === "/" ? "right" : "left"} />

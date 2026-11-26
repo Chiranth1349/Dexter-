@@ -57,29 +57,29 @@ export function ProjectTable({ projects, onSelectProject, loadError = false }: P
           <h2 id="recent-projects-heading" className="font-bold text-slate-900">Recent Projects</h2>
           <p className="mt-1 text-xs text-slate-500">Monitor your ongoing work</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="relative min-w-[180px] flex-1 sm:flex-none">
+        <div className="grid min-w-0 grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+          <label className="relative col-span-2 min-w-0 sm:min-w-[180px] sm:flex-1">
             <span className="sr-only">Search projects by name or customer</span>
             <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" />
             <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Filter projects" className="w-full rounded-lg border border-slate-200 py-2 pl-9 pr-3 text-xs outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100" />
           </label>
-          <label>
+          <label className="min-w-0">
             <span className="sr-only">Filter projects by status</span>
-            <select value={status} onChange={(event) => setStatus(event.target.value)} className="max-w-[160px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100">
+            <select value={status} onChange={(event) => setStatus(event.target.value)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100 sm:max-w-[160px]">
               <option value="all">All statuses</option>
               {statuses.map((projectStatus) => <option key={projectStatus} value={projectStatus}>{projectStatus}</option>)}
             </select>
           </label>
-          <label>
+          <label className="min-w-0">
             <span className="sr-only">Sort projects by</span>
-            <select value={sortKey} onChange={(event) => setSortKey(event.target.value as SortKey)} className="max-w-[150px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100">
+            <select value={sortKey} onChange={(event) => setSortKey(event.target.value as SortKey)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100 sm:max-w-[150px]">
               <option value="name">Sort: project</option>
               <option value="client">Sort: customer</option>
               <option value="startDate">Sort: start date</option>
               <option value="status">Sort: status</option>
             </select>
           </label>
-          <button type="button" onClick={() => setDescending((value) => !value)} aria-label={`Sort ${descending ? "ascending" : "descending"}`} title={descending ? "Ascending order" : "Descending order"} className="rounded-lg border border-slate-200 p-2 text-slate-600 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600">
+          <button type="button" onClick={() => setDescending((value) => !value)} aria-label={`Sort ${descending ? "ascending" : "descending"}`} title={descending ? "Ascending order" : "Descending order"} className="min-h-11 rounded-lg border border-slate-200 p-2 text-slate-600 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600">
             {descending ? <ArrowDownAZ size={16} aria-hidden="true" /> : <ArrowUpAZ size={16} aria-hidden="true" />}
           </button>
           {hasFilters && (

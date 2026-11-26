@@ -16,12 +16,17 @@ export function Dialog({ title, onClose, children, size = "medium" }: DialogProp
 
   useEffect(() => {
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const firstFocusable = dialogRef.current?.querySelector<HTMLElement>(
       'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex="0"]'
     );
     (firstFocusable ?? dialogRef.current)?.focus();
 
-    return () => previousFocus?.focus();
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      previousFocus?.focus();
+    };
   }, []);
 
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -54,7 +59,7 @@ export function Dialog({ title, onClose, children, size = "medium" }: DialogProp
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-5"
+      className="fixed inset-0 z-50 flex items-end justify-center overflow-hidden bg-slate-950/45 px-3 pt-3 backdrop-blur-[2px] sm:items-center sm:p-5"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -66,10 +71,10 @@ export function Dialog({ title, onClose, children, size = "medium" }: DialogProp
         aria-labelledby={titleId}
         tabIndex={-1}
         onKeyDown={handleKeyDown}
-        className={`max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl border border-slate-200 bg-white shadow-2xl outline-none sm:rounded-3xl ${size === "large" ? "max-w-2xl" : "max-w-lg"}`}
+        className={`max-h-[calc(100dvh-0.75rem)] w-full min-w-0 overflow-y-auto overscroll-contain rounded-t-3xl border border-slate-200 bg-white shadow-2xl outline-none sm:max-h-[calc(100dvh-2.5rem)] sm:rounded-3xl ${size === "large" ? "max-w-2xl" : "max-w-lg"}`}
       >
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-100 bg-[var(--app-surface)] px-5 py-4 backdrop-blur sm:px-6">
-          <h2 id={titleId} className="text-lg font-bold text-slate-900">{title}</h2>
+          <h2 id={titleId} className="min-w-0 pr-3 text-lg font-bold leading-6 text-slate-900">{title}</h2>
           <button
             type="button"
             onClick={onClose}
