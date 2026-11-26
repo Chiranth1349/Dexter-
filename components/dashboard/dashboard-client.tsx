@@ -36,7 +36,7 @@ function metricLabel(metric: DashboardMetric, format: (value: number) => string 
 function MetricCard({ title, metric, href, icon: Icon, caption, tone = "blue", format }: {
   title: string;
   metric: DashboardMetric;
-  href: string;
+  href?: string;
   icon: typeof Users;
   caption: string;
   tone?: "blue" | "navy" | "amber" | "red" | "green";
@@ -45,8 +45,8 @@ function MetricCard({ title, metric, href, icon: Icon, caption, tone = "blue", f
   if (!metric.available) return null;
   const value = metricLabel(metric, format);
   const iconStyles = tone === "red" ? "bg-rose-50 text-rose-700" : tone === "amber" ? "bg-amber-50 text-amber-700" : tone === "green" ? "bg-emerald-50 text-emerald-700" : tone === "navy" ? "bg-slate-100 text-slate-800" : "bg-blue-50 text-blue-700";
-  return (
-    <Link href={href} aria-label={`${title}: ${value ?? "Unavailable"}. Open ${title.toLowerCase()}.`} className="app-card group relative flex min-h-36 flex-col justify-between p-4 transition duration-150 hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 active:translate-y-0 sm:p-5">
+  const cardClass = "app-card relative flex min-h-36 flex-col justify-between p-4 sm:p-5";
+  const content = <>
       <div className="flex items-start justify-between gap-3">
         <p className="text-sm font-medium leading-5 text-slate-600">{title}</p>
         <span className={`shrink-0 rounded-xl p-2.5 ${iconStyles}`}><Icon size={18} aria-hidden="true" /></span>
@@ -55,9 +55,11 @@ function MetricCard({ title, metric, href, icon: Icon, caption, tone = "blue", f
         <p className={`mt-3 text-2xl font-bold tracking-tight tabular-nums ${metric.error ? "text-rose-700" : "text-slate-900"}`}>{value}</p>
         <p className="mt-1 text-xs leading-4 text-slate-500">{metric.error ? "Could not load this value" : caption}</p>
       </div>
-      <ArrowUpRight size={15} aria-hidden="true" className="absolute bottom-4 right-4 text-slate-400 opacity-0 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100 group-focus-visible:opacity-100" />
-    </Link>
-  );
+      {href && <ArrowUpRight size={15} aria-hidden="true" className="absolute bottom-4 right-4 text-slate-400 opacity-0 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100 group-focus-visible:opacity-100" />}
+  </>;
+  return href
+    ? <Link href={href} aria-label={`${title}: ${value}`} className={`${cardClass} group transition hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600`}>{content}</Link>
+    : <div className={cardClass}>{content}</div>;
 }
 
 function ChartEmpty({ error, emptyText }: { error: boolean; emptyText: string }) {
@@ -91,7 +93,7 @@ function TaskRows({ tasks, emptyText, overdue = false }: { tasks: DashboardTask[
   </ul>;
 }
 
-export function DashboardClient({ data }: { data: DashboardData }) {
+export function DashboardClient({ data, canOpenFinance }: { data: DashboardData; canOpenFinance: boolean }) {
   const router = useRouter();
   const { identity, setProjects, setActivities, setActivityAvailable, setActivityError, selectProject } = useDashboardWorkspace();
   const canCreateProjects = hasPermission(identity.roles, "projects:create");
@@ -110,7 +112,7 @@ export function DashboardClient({ data }: { data: DashboardData }) {
     { title: "Completed projects", href: "/projects?status=Completed", metric: data.projects.completed, icon: CheckCircle2, caption: "Status: Completed", tone: "green" as const },
     { title: "Pending tasks", href: "/tasks?status=Pending", metric: data.tasks.pending, icon: Clock3, caption: "Status: Pending", tone: "amber" as const },
     { title: "Overdue tasks", href: "/tasks?filter=overdue", metric: data.tasks.overdue, icon: AlertTriangle, caption: "Past due and not completed", tone: "red" as const },
-    { title: "Recorded expenses", href: "/finance", metric: data.expenses.total, icon: Receipt, caption: `${metricLabel(data.expenses.count) ?? "0"} expense records`, tone: "navy" as const, format: formatAmount },
+    { title: "Recorded expenses", href: canOpenFinance ? "/finance" : undefined, metric: data.expenses.total, icon: Receipt, caption: `${metricLabel(data.expenses.count)} expense records`, tone: "navy" as const, format: formatAmount },
   ];
   const categoryData = useMemo(() => prepareCategoryBreakdown(data.expenses.categoryBreakdown), [data.expenses.categoryBreakdown]);
   const hasKpis = kpis.some(({ metric }) => metric.available);

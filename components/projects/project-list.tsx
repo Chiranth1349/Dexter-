@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, type FormEvent, type KeyboardEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertCircle, BriefcaseBusiness, CalendarDays, CircleDollarSign, FileText, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { Dialog } from "@/components/dashboard/dialog";
@@ -190,6 +191,7 @@ export function ProjectList({
             {permissions.delete && <button type="button" onClick={() => beginDelete(selectedProject)} className="app-button app-button-danger inline-flex items-center justify-center gap-2"><Trash2 size={16} aria-hidden="true" />Delete project</button>}
             {permissions.update && <button type="button" onClick={() => beginEdit(selectedProject)} className="app-button app-button-primary inline-flex items-center justify-center gap-2"><Pencil size={16} aria-hidden="true" />Edit project</button>}
           </div>}
+          <Link href={`/projects/${selectedProject.id}`} className="app-button app-button-secondary flex w-full items-center justify-center">Open project workspace</Link>
         </div>
       </Dialog>}
 

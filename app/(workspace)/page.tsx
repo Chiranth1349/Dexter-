@@ -2,7 +2,7 @@ import { PROJECT_STATUSES, TASK_STATUSES } from "@/lib/statuses";
 import { connection } from "next/server";
 import { DashboardClient } from "@/components/dashboard/dashboard-client";
 import type { DashboardActivity, DashboardData, DashboardTask } from "@/components/dashboard/types";
-import { canReadAllCustomers, canReadAllProjects, hasPermission, needsProjectMembershipScope } from "@/lib/auth/permissions";
+import { canAccessRoute, canReadAllCustomers, canReadAllProjects, hasPermission, needsProjectMembershipScope } from "@/lib/auth/permissions";
 import { requireRouteAccess } from "@/lib/auth/server";
 
 export const instant = false;
@@ -333,5 +333,5 @@ export default async function HomePage() {
     .sort((first, second) => new Date(second.occurredAt).getTime() - new Date(first.occurredAt).getTime())
     .slice(0, 8);
 
-  return <DashboardClient data={dashboardData} />;
+  return <DashboardClient data={dashboardData} canOpenFinance={canAccessRoute(roles, "/finance")} />;
 }

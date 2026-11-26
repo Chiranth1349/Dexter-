@@ -3,7 +3,7 @@ import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
-import { canAccessRoute, hasPermission, isActiveProfile, isAppRole, type AppPermission, type AppRole } from "@/lib/auth/permissions";
+import { canAccessRoute, hasPermission, isActiveProfile, isAppRole, isDeferredReleasePermission, isDeferredReleaseRoute, type AppPermission, type AppRole } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
 
 type ServerSupabase = Awaited<ReturnType<typeof createClient>>;
@@ -69,6 +69,7 @@ export async function requireActiveUser(): Promise<AuthorizationContext> {
 
 export async function requireRouteAccess(pathname: string): Promise<AuthorizationContext> {
   const context = await requireActiveUser();
+  if (isDeferredReleaseRoute(pathname)) redirect("/access-denied?reason=release-deferred");
   if (!canAccessRoute(context.roles, pathname)) {
     redirect("/access-denied?reason=unauthorized");
   }
@@ -87,7 +88,7 @@ export async function requireServerPermission(permission: AppPermission): Promis
   if (lookup.status !== "active") {
     throw new AuthorizationError(lookup.status === "unauthenticated" ? 401 : 403);
   }
-  if (!hasPermission(lookup.context.roles, permission)) {
+  if (isDeferredReleasePermission(permission) || !hasPermission(lookup.context.roles, permission)) {
     throw new AuthorizationError(403);
   }
   return lookup.context;

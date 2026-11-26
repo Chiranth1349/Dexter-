@@ -104,3 +104,12 @@ export function canAccessRoute(roles: readonly string[], pathname: string): bool
   const allowedRoles = rolesByRoute[pathname];
   return Boolean(allowedRoles && roles.some((role) => allowedRoles.includes(role as AppRole)));
 }
+
+/** Core handover excludes modules whose database contracts are still unverified. */
+export function isDeferredReleaseRoute(pathname: string): boolean {
+  return ["/sales-quotations", "/tenders", "/materials", "/reports"].includes(pathname);
+}
+
+export function isDeferredReleasePermission(permission: AppPermission): boolean {
+  return /^(sales_opportunities|quotations|tenders|materials|stock_movements|reports):/.test(permission);
+}

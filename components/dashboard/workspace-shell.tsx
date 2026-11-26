@@ -8,7 +8,7 @@ import {
   FileText, LayoutDashboard, LogOut, Menu, Monitor, Moon, Package, Receipt, Settings, Sun, Users, X,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { canAccessRoute, hasPermission } from "@/lib/auth/permissions";
+import { canAccessRoute, hasPermission, isDeferredReleaseRoute } from "@/lib/auth/permissions";
 import { GlobalSearch } from "./global-search";
 import { NotificationDropdown } from "./notification-dropdown";
 import { ProjectDetailDialog } from "./project-detail-dialog";
@@ -87,13 +87,12 @@ export function WorkspaceShell({ identity, children }: { identity: DashboardIden
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const profileButtonRef = useRef<HTMLButtonElement>(null);
   const profileMenuRef = useRef<HTMLDivElement>(null);
-  const visibleNavigation = navigation.filter((item) => item.href === "/tasks"
-    ? hasPermission(identity.roles, "tasks:read")
-    : item.href === "/site-visits"
-      ? hasPermission(identity.roles, "site_visits:read")
-      : item.href === "/finance"
-        ? hasPermission(identity.roles, "expenses:read")
-    : canAccessRoute(identity.roles, item.href));
+  const visibleNavigation = navigation.filter((item) => {
+    if (isDeferredReleaseRoute(item.href)) return false;
+    if (item.href === "/tasks") return hasPermission(identity.roles, "tasks:read");
+    if (item.href === "/site-visits") return hasPermission(identity.roles, "site_visits:read");
+    return canAccessRoute(identity.roles, item.href);
+  });
   const canOpenSettings = canAccessRoute(identity.roles, "/settings");
   const compactSidebar = sidebarCollapsed && !mobileNavigationOpen;
 

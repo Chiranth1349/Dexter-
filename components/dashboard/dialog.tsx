@@ -66,7 +66,7 @@ export function Dialog({ title, onClose, children, size = "medium" }: DialogProp
         aria-labelledby={titleId}
         tabIndex={-1}
         onKeyDown={handleKeyDown}
-        className={`max-h-[92vh] w-full overflow-y-auto rounded-t-3xl border border-slate-200 bg-white shadow-2xl outline-none sm:rounded-3xl ${size === "large" ? "max-w-2xl" : "max-w-lg"}`}
+        className={`max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl border border-slate-200 bg-white shadow-2xl outline-none sm:rounded-3xl ${size === "large" ? "max-w-2xl" : "max-w-lg"}`}
       >
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-100 bg-[var(--app-surface)] px-5 py-4 backdrop-blur sm:px-6">
           <h2 id={titleId} className="text-lg font-bold text-slate-900">{title}</h2>

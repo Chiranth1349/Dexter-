@@ -1,11 +1,11 @@
 import { connection } from "next/server";
 import { ExpenseList, type ExpenseRecord } from "@/components/expenses/expense-list";
 import { canReadAllProjects, hasPermission } from "@/lib/auth/permissions";
-import { requireServerPermission } from "@/lib/auth/server";
+import { requireRouteAccess } from "@/lib/auth/server";
 
 export default async function FinancePage() {
   await connection();
-  const { supabase, user, roles } = await requireServerPermission("expenses:read");
+  const { supabase, user, roles } = await requireRouteAccess("/finance");
   const permissions = {
     create: hasPermission(roles, "expenses:create"),
     update: hasPermission(roles, "expenses:update"),
