@@ -1,11 +1,9 @@
 "use client";
 
-import { useMemo, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useMemo, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, Building2, Mail, MapPin, Pencil, Phone, Plus, Search, Trash2, UserRound, Users, X } from "lucide-react";
 import { Dialog } from "@/components/dashboard/dialog";
-import { DirectoryToolbar } from "@/components/ui/directory-toolbar";
-import { ModuleHeader } from "@/components/ui/module-header";
 import { createCustomer, deleteCustomer, updateCustomer, type CustomerActionResult, type CustomerInput } from "@/app/(workspace)/customers/actions";
 
 export type CustomerRecord = {
@@ -31,6 +29,16 @@ const emptyForm: CustomerFormValues = {
   address: "",
 };
 
+function subscribeDesktop(callback: () => void) {
+  const media = window.matchMedia("(min-width: 768px)");
+  media.addEventListener("change", callback);
+  return () => media.removeEventListener("change", callback);
+}
+
+function isDesktop() {
+  return window.matchMedia("(min-width: 768px)").matches;
+}
+
 export function CustomerList({
   customers,
   loadError,
@@ -41,7 +49,9 @@ export function CustomerList({
   permissions: CustomerPermissions;
 }) {
   const router = useRouter();
+  const desktop = useSyncExternalStore(subscribeDesktop, isDesktop, () => false);
   const [query, setQuery] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
   const [selectedCustomer, setSelectedCustomer] = useState<CustomerRecord | null>(null);
   const [formTarget, setFormTarget] = useState<CustomerRecord | null | undefined>(undefined);
   const [deletingCustomer, setDeletingCustomer] = useState<CustomerRecord | null>(null);
@@ -93,14 +103,26 @@ export function CustomerList({
 
   return (
     <div className="app-page space-y-6">
-      <ModuleHeader title="Customers" description="Customer records visible to your account." countLabel="Customer count" count={loadError ? "—" : customers.length} icon={Users} action={permissions.create ? { label: "Add customer", onClick: () => { setNotice(""); setFormTarget(null); } } : undefined} />
+      <header className="min-w-0">
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="app-page-title min-w-0">Customers</h1>
+          {permissions.create && <button type="button" onClick={() => { setNotice(""); setFormTarget(null); }} className="app-button app-button-primary shrink-0 px-3 text-xs sm:text-sm"><Plus size={16} aria-hidden="true" />Add customer</button>}
+        </div>
+        <p className="app-page-description">Customer records visible to your account.</p>
+        <p className="mt-2 text-xs font-medium text-slate-500">{loadError ? "Customer count unavailable" : `${customers.length} customers`}</p>
+      </header>
 
       {notice && <p role="status" className="app-feedback app-feedback-success">{notice}</p>}
 
       <section aria-label="Customer records" className="app-card">
-        <DirectoryToolbar title="Customer directory" summary={loadError ? "Records are unavailable" : `Showing ${filteredCustomers.length} of ${customers.length} customers`} inline>
-          <label className="app-filter-control relative"><span className="sr-only">Search customers by name, company, email or contact person</span><Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" /><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search customers" className="app-control w-full py-2.5 pl-9 pr-9 text-sm" />{query && <button type="button" onClick={() => setQuery("")} aria-label="Clear customer search" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"><X size={15} aria-hidden="true" /></button>}</label>
-        </DirectoryToolbar>
+        <div className="border-b border-slate-200 p-4 sm:p-5">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0"><h2 className="text-sm font-bold text-slate-900">Customer directory</h2><p className="mt-1 text-xs text-slate-500">{loadError ? "Records are unavailable" : `Showing ${filteredCustomers.length} of ${customers.length} customers`}</p></div>
+            {!desktop && <button type="button" aria-expanded={searchOpen} onClick={() => { if (searchOpen) setQuery(""); setSearchOpen(!searchOpen); }} className="app-button app-button-secondary shrink-0 px-3 text-xs"><Search size={16} aria-hidden="true" />{searchOpen ? "Close" : "Search"}</button>}
+            {desktop && <CustomerSearch query={query} onChange={setQuery} />}
+          </div>
+          {!desktop && searchOpen && <div className="mt-3"><CustomerSearch query={query} onChange={setQuery} mobile /></div>}
+        </div>
 
         {loadError ? (
           <div role="alert" className="px-5 py-14 text-center"><p className="text-sm font-semibold text-red-800">Customers could not be loaded</p><p className="mt-1 text-xs text-slate-500">Please try loading the customer directory again.</p><button type="button" onClick={() => router.refresh()} className="mt-4 rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600">Retry</button></div>
@@ -159,6 +181,15 @@ export function CustomerList({
       </Dialog>}
     </div>
   );
+}
+
+function CustomerSearch({ query, onChange, mobile = false }: { query: string; onChange: (value: string) => void; mobile?: boolean }) {
+  return <label className={`relative block ${mobile ? "w-full" : "w-64 max-w-[50%]"}`}>
+    <span className="sr-only">Search customers by name, company, email or contact person</span>
+    <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+    <input type="search" value={query} onChange={event => onChange(event.target.value)} placeholder="Search customers" className="app-control w-full py-2.5 pl-9 pr-9 text-sm" />
+    {query && <button type="button" onClick={() => onChange("")} aria-label="Clear customer search" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"><X size={15} aria-hidden="true" /></button>}
+  </label>;
 }
 
 function CustomerFormDialog({ customer, onClose, onSave }: { customer: CustomerRecord | null; onClose: () => void; onSave: (values: CustomerInput) => Promise<CustomerActionResult> }) {

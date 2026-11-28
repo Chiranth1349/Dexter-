@@ -1,93 +1,399 @@
--- PROPOSED MIGRATION ONLY. Review and approve before applying to any environment.
--- This file has not been executed by the application or by this implementation task.
 
-create sequence if not exists public.sales_opportunity_number_seq;
+-- ============================================================
+-- GRIDLINE: SALES OPPORTUNITIES
+-- PROPOSED MIGRATION ONLY
+-- Review and approve before applying to any environment.
+-- Baseline: sales_opportunities must not exist. Verify the target
+-- PostgreSQL version supports ON DELETE SET NULL (project_id), and
+-- authenticated sessions can read their own profiles and user_roles
+-- rows under the existing RLS policies.
+-- ============================================================
 
-create or replace function public.next_sales_opportunity_number()
-returns text
-language sql
-security definer
-set search_path = public, pg_temp
-as $$
-  select 'OPP-' || to_char(current_date, 'YYYY') || '-' || lpad(nextval('public.sales_opportunity_number_seq')::text, 6, '0');
+BEGIN;
+
+-- 1. OPPORTUNITY NUMBER SEQUENCE
+
+CREATE SEQUENCE IF NOT EXISTS public.sales_opportunity_number_seq;
+
+-- 2. OPPORTUNITY NUMBER GENERATOR
+
+CREATE OR REPLACE FUNCTION public.next_sales_opportunity_number()
+RETURNS text
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+    SELECT
+        'OPP-'
+        || pg_catalog.to_char(CURRENT_DATE, 'YYYY')
+        || '-'
+        || CASE WHEN length(value) < 6 THEN lpad(value, 6, '0') ELSE value END
+    FROM (SELECT pg_catalog.nextval(
+        'public.sales_opportunity_number_seq'::pg_catalog.regclass
+    )::text AS value) AS reference;
 $$;
 
-revoke all on function public.next_sales_opportunity_number() from public;
-grant execute on function public.next_sales_opportunity_number() to authenticated;
+REVOKE ALL ON FUNCTION public.next_sales_opportunity_number() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.next_sales_opportunity_number() FROM anon, authenticated;
+REVOKE ALL ON SEQUENCE public.sales_opportunity_number_seq FROM PUBLIC, anon, authenticated;
 
-create table public.sales_opportunities (
-  id uuid primary key default gen_random_uuid(),
-  opportunity_number text unique not null default public.next_sales_opportunity_number(),
-  customer_id uuid not null references public.customers(id) on update cascade on delete restrict,
-  project_id uuid references public.projects(id) on update cascade on delete set null,
-  title text not null constraint sales_opportunities_title_not_blank check (btrim(title) <> ''),
-  description text,
-  stage text not null constraint sales_opportunities_stage_check check (stage in ('Lead', 'Qualified', 'Proposal', 'Negotiation', 'Won', 'Lost')),
-  estimated_value numeric(14,2) not null default 0 constraint sales_opportunities_value_nonnegative check (estimated_value >= 0),
-  probability smallint not null default 0 constraint sales_opportunities_probability_range check (probability between 0 and 100),
-  expected_close_date date,
-  owner_id uuid not null references public.profiles(id) on update cascade on delete restrict,
-  created_by uuid not null references public.profiles(id) on update cascade on delete restrict,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+-- Generate the reference inside an insert trigger so there is no public RPC.
+CREATE FUNCTION public.assign_sales_opportunity_reference()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+    NEW.opportunity_number := public.next_sales_opportunity_number();
+    RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.assign_sales_opportunity_reference()
+FROM PUBLIC, anon, authenticated;
+
+-- 3. PROJECT/CUSTOMER COMPOSITE UNIQUE CONSTRAINT
+-- Add only if an equivalent unique constraint does not exist.
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1
+        FROM pg_catalog.pg_constraint c
+        WHERE c.conrelid = 'public.projects'::pg_catalog.regclass
+          AND c.contype = 'u'
+          AND (
+              SELECT pg_catalog.array_agg(a.attname ORDER BY k.ordinality)
+              FROM pg_catalog.unnest(c.conkey)
+                   WITH ORDINALITY AS k(attnum, ordinality)
+              JOIN pg_catalog.pg_attribute a
+                ON a.attrelid = c.conrelid
+               AND a.attnum = k.attnum
+          ) = ARRAY['id', 'customer_id']::name[]
+    ) THEN
+        ALTER TABLE public.projects
+        ADD CONSTRAINT projects_id_customer_id_key
+        UNIQUE (id, customer_id);
+    END IF;
+END;
+$$;
+
+-- 4. SALES OPPORTUNITIES TABLE
+
+CREATE TABLE public.sales_opportunities (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    opportunity_number text NOT NULL UNIQUE,
+
+    customer_id uuid NOT NULL
+        REFERENCES public.customers(id)
+        ON UPDATE RESTRICT
+        ON DELETE RESTRICT,
+
+    project_id uuid,
+
+    title text NOT NULL
+        CONSTRAINT sales_opportunities_title_not_blank
+        CHECK (btrim(title) <> ''),
+
+    description text,
+
+    stage text NOT NULL
+        CONSTRAINT sales_opportunities_stage_check
+        CHECK (
+            stage IN (
+                'Lead',
+                'Qualified',
+                'Proposal',
+                'Negotiation',
+                'Won',
+                'Lost'
+            )
+        ),
+
+    estimated_value numeric(14,2) NOT NULL DEFAULT 0
+        CONSTRAINT sales_opportunities_value_nonnegative
+        CHECK (estimated_value >= 0),
+
+    probability smallint NOT NULL DEFAULT 0
+        CONSTRAINT sales_opportunities_probability_range
+        CHECK (probability BETWEEN 0 AND 100),
+
+    expected_close_date date,
+
+    owner_id uuid NOT NULL
+        REFERENCES public.profiles(id)
+        ON UPDATE RESTRICT
+        ON DELETE RESTRICT,
+
+    created_by uuid NOT NULL
+        REFERENCES public.profiles(id)
+        ON UPDATE RESTRICT
+        ON DELETE RESTRICT,
+
+    archived_at timestamptz,
+
+    created_at timestamptz NOT NULL DEFAULT now(),
+
+    updated_at timestamptz NOT NULL DEFAULT now(),
+
+    CONSTRAINT sales_opportunities_project_customer_fk
+        FOREIGN KEY (project_id, customer_id)
+        REFERENCES public.projects(id, customer_id)
+        ON UPDATE RESTRICT
+        ON DELETE SET NULL (project_id)
 );
 
-create index sales_opportunities_customer_id_idx on public.sales_opportunities (customer_id);
-create index sales_opportunities_project_id_idx on public.sales_opportunities (project_id) where project_id is not null;
-create index sales_opportunities_owner_id_idx on public.sales_opportunities (owner_id);
-create index sales_opportunities_stage_idx on public.sales_opportunities (stage);
-create index sales_opportunities_expected_close_date_idx on public.sales_opportunities (expected_close_date) where expected_close_date is not null;
-create index sales_opportunities_created_at_idx on public.sales_opportunities (created_at desc);
+CREATE TRIGGER sales_opportunities_assign_reference
+BEFORE INSERT ON public.sales_opportunities
+FOR EACH ROW EXECUTE FUNCTION public.assign_sales_opportunity_reference();
 
-create or replace function public.set_sales_opportunity_updated_at()
-returns trigger
-language plpgsql
-set search_path = public, pg_temp
-as $$
-begin
-  new.updated_at = now();
-  return new;
-end;
+-- 5. INDEXES
+
+CREATE INDEX sales_opportunities_customer_id_idx
+    ON public.sales_opportunities(customer_id);
+
+CREATE INDEX sales_opportunities_project_id_idx
+    ON public.sales_opportunities(project_id)
+    WHERE project_id IS NOT NULL;
+
+CREATE INDEX sales_opportunities_owner_id_idx
+    ON public.sales_opportunities(owner_id);
+
+CREATE INDEX sales_opportunities_stage_idx
+    ON public.sales_opportunities(stage);
+
+CREATE INDEX sales_opportunities_expected_close_date_idx
+    ON public.sales_opportunities(expected_close_date)
+    WHERE expected_close_date IS NOT NULL;
+
+CREATE INDEX sales_opportunities_created_at_idx
+    ON public.sales_opportunities(created_at DESC);
+
+CREATE INDEX sales_opportunities_archived_at_idx
+    ON public.sales_opportunities(archived_at)
+    WHERE archived_at IS NOT NULL;
+
+CREATE INDEX sales_opportunities_active_created_at_idx
+    ON public.sales_opportunities(created_at DESC)
+    WHERE archived_at IS NULL;
+
+-- 6. IMMUTABLE FIELD PROTECTION
+
+CREATE OR REPLACE FUNCTION public.protect_sales_opportunity_immutable_fields()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+BEGIN
+    IF NEW.id IS DISTINCT FROM OLD.id
+       OR NEW.owner_id IS DISTINCT FROM OLD.owner_id
+       OR NEW.created_at IS DISTINCT FROM OLD.created_at THEN
+        RAISE EXCEPTION USING
+            ERRCODE = '22000',
+            MESSAGE = 'sales opportunity identity, owner and creation time are immutable';
+    END IF;
+
+    IF NEW.created_by IS DISTINCT FROM OLD.created_by THEN
+        RAISE EXCEPTION USING
+            ERRCODE = '22000',
+            MESSAGE = 'sales_opportunities.created_by is immutable';
+    END IF;
+
+    IF NEW.opportunity_number IS DISTINCT FROM OLD.opportunity_number THEN
+        RAISE EXCEPTION USING
+            ERRCODE = '22000',
+            MESSAGE = 'sales_opportunities.opportunity_number is immutable';
+    END IF;
+
+    RETURN NEW;
+END;
 $$;
 
-create trigger sales_opportunities_set_updated_at
-before update on public.sales_opportunities
-for each row execute function public.set_sales_opportunity_updated_at();
+REVOKE ALL ON FUNCTION public.protect_sales_opportunity_immutable_fields()
+FROM PUBLIC;
 
-alter table public.sales_opportunities enable row level security;
+CREATE TRIGGER sales_opportunities_protect_immutable_fields
+BEFORE UPDATE ON public.sales_opportunities
+FOR EACH ROW
+EXECUTE FUNCTION public.protect_sales_opportunity_immutable_fields();
 
-create policy "Administrators can read all sales opportunities"
-on public.sales_opportunities for select to authenticated
-using (exists (select 1 from public.user_roles ur where ur.user_id = auth.uid() and ur.role = 'Administrator'));
+-- 7. UPDATED_AT FUNCTION
 
-create policy "Sales Executives can read their sales opportunities"
-on public.sales_opportunities for select to authenticated
-using (owner_id = auth.uid() and exists (select 1 from public.user_roles ur where ur.user_id = auth.uid() and ur.role = 'Sales Executive'));
+CREATE OR REPLACE FUNCTION public.set_sales_opportunity_updated_at()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+BEGIN
+    NEW.updated_at = pg_catalog.now();
+    RETURN NEW;
+END;
+$$;
 
-create policy "Administrators can create sales opportunities"
-on public.sales_opportunities for insert to authenticated
-with check (exists (select 1 from public.user_roles ur where ur.user_id = auth.uid() and ur.role = 'Administrator'));
+CREATE TRIGGER sales_opportunities_set_updated_at
+BEFORE UPDATE ON public.sales_opportunities
+FOR EACH ROW
+EXECUTE FUNCTION public.set_sales_opportunity_updated_at();
 
-create policy "Sales Executives can create their sales opportunities"
-on public.sales_opportunities for insert to authenticated
-with check (owner_id = auth.uid() and created_by = auth.uid() and exists (select 1 from public.user_roles ur where ur.user_id = auth.uid() and ur.role = 'Sales Executive'));
+REVOKE ALL ON FUNCTION public.set_sales_opportunity_updated_at()
+FROM PUBLIC, anon, authenticated;
 
-create policy "Administrators can update all sales opportunities"
-on public.sales_opportunities for update to authenticated
-using (exists (select 1 from public.user_roles ur where ur.user_id = auth.uid() and ur.role = 'Administrator'))
-with check (exists (select 1 from public.user_roles ur where ur.user_id = auth.uid() and ur.role = 'Administrator'));
+-- 8. ENABLE ROW LEVEL SECURITY
 
-create policy "Sales Executives can update their sales opportunities"
-on public.sales_opportunities for update to authenticated
-using (owner_id = auth.uid() and exists (select 1 from public.user_roles ur where ur.user_id = auth.uid() and ur.role = 'Sales Executive'))
-with check (owner_id = auth.uid() and created_by = auth.uid() and exists (select 1 from public.user_roles ur where ur.user_id = auth.uid() and ur.role = 'Sales Executive'));
+ALTER TABLE public.sales_opportunities ENABLE ROW LEVEL SECURITY;
 
-create policy "Administrators can delete all sales opportunities"
-on public.sales_opportunities for delete to authenticated
-using (exists (select 1 from public.user_roles ur where ur.user_id = auth.uid() and ur.role = 'Administrator'));
+-- The active-profile requirement applies to every permissive policy below.
+CREATE POLICY sales_opportunities_active_profile
+ON public.sales_opportunities AS RESTRICTIVE
+FOR ALL TO authenticated
+USING (
+    EXISTS (
+        SELECT 1 FROM public.profiles p
+        WHERE p.id = (SELECT auth.uid()) AND p.is_active IS TRUE
+    )
+)
+WITH CHECK (
+    EXISTS (
+        SELECT 1 FROM public.profiles p
+        WHERE p.id = (SELECT auth.uid()) AND p.is_active IS TRUE
+    )
+);
 
-create policy "Sales Executives can delete their sales opportunities"
-on public.sales_opportunities for delete to authenticated
-using (owner_id = auth.uid() and exists (select 1 from public.user_roles ur where ur.user_id = auth.uid() and ur.role = 'Sales Executive'));
+-- 9. ADMINISTRATOR POLICIES
 
-grant select, insert, update, delete on public.sales_opportunities to authenticated;
+CREATE POLICY "Administrators can read all sales opportunities"
+ON public.sales_opportunities
+FOR SELECT
+TO authenticated
+USING (
+    EXISTS (
+        SELECT 1
+        FROM public.user_roles ur
+        WHERE ur.user_id = (SELECT auth.uid())
+          AND ur.role = 'Administrator'
+    )
+);
+
+CREATE POLICY "Administrators can create sales opportunities"
+ON public.sales_opportunities
+FOR INSERT
+TO authenticated
+WITH CHECK (
+    owner_id = (SELECT auth.uid())
+    AND created_by = (SELECT auth.uid())
+    AND EXISTS (
+        SELECT 1
+        FROM public.user_roles ur
+        WHERE ur.user_id = (SELECT auth.uid())
+          AND ur.role = 'Administrator'
+    )
+);
+
+CREATE POLICY "Administrators can update all sales opportunities"
+ON public.sales_opportunities
+FOR UPDATE
+TO authenticated
+USING (
+    EXISTS (
+        SELECT 1
+        FROM public.user_roles ur
+        WHERE ur.user_id = (SELECT auth.uid())
+          AND ur.role = 'Administrator'
+    )
+)
+WITH CHECK (
+    EXISTS (
+        SELECT 1
+        FROM public.user_roles ur
+        WHERE ur.user_id = (SELECT auth.uid())
+          AND ur.role = 'Administrator'
+    )
+);
+
+CREATE POLICY "Administrators can delete all sales opportunities"
+ON public.sales_opportunities
+FOR DELETE
+TO authenticated
+USING (
+    EXISTS (
+        SELECT 1
+        FROM public.user_roles ur
+        WHERE ur.user_id = (SELECT auth.uid())
+          AND ur.role = 'Administrator'
+    )
+);
+
+-- 10. SALES EXECUTIVE POLICIES
+
+CREATE POLICY "Sales Executives can read their sales opportunities"
+ON public.sales_opportunities
+FOR SELECT
+TO authenticated
+USING (
+    owner_id = (SELECT auth.uid())
+    AND EXISTS (
+        SELECT 1
+        FROM public.user_roles ur
+        WHERE ur.user_id = (SELECT auth.uid())
+          AND ur.role = 'Sales Executive'
+    )
+);
+
+CREATE POLICY "Sales Executives can create their sales opportunities"
+ON public.sales_opportunities
+FOR INSERT
+TO authenticated
+WITH CHECK (
+    owner_id = (SELECT auth.uid())
+    AND created_by = (SELECT auth.uid())
+    AND EXISTS (
+        SELECT 1
+        FROM public.user_roles ur
+        WHERE ur.user_id = (SELECT auth.uid())
+          AND ur.role = 'Sales Executive'
+    )
+);
+
+CREATE POLICY "Sales Executives can update their sales opportunities"
+ON public.sales_opportunities
+FOR UPDATE
+TO authenticated
+USING (
+    owner_id = (SELECT auth.uid())
+    AND EXISTS (
+        SELECT 1
+        FROM public.user_roles ur
+        WHERE ur.user_id = (SELECT auth.uid())
+          AND ur.role = 'Sales Executive'
+    )
+)
+WITH CHECK (
+    owner_id = (SELECT auth.uid())
+    AND EXISTS (
+        SELECT 1
+        FROM public.user_roles ur
+        WHERE ur.user_id = (SELECT auth.uid())
+          AND ur.role = 'Sales Executive'
+    )
+);
+
+-- 11. TABLE PERMISSIONS
+
+REVOKE ALL ON public.sales_opportunities FROM PUBLIC, anon, authenticated;
+GRANT SELECT, DELETE ON public.sales_opportunities TO authenticated;
+GRANT INSERT (
+    customer_id, project_id, title, description, stage,
+    estimated_value, probability, expected_close_date, owner_id, created_by
+) ON public.sales_opportunities TO authenticated;
+GRANT UPDATE (
+    customer_id, project_id, title, description, stage,
+    estimated_value, probability, expected_close_date, archived_at
+) ON public.sales_opportunities TO authenticated;
+
+COMMIT;
+
+-- ============================================================
+-- END OF PROPOSED MIGRATION
+-- ============================================================

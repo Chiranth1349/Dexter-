@@ -5,9 +5,10 @@ import { canReadAllProjects, hasPermission } from "@/lib/auth/permissions";
 import { requireServerPermission } from "@/lib/auth/server";
 import { TASK_STATUSES } from "@/lib/statuses";
 
-export default async function TasksPage({ searchParams }: { searchParams: Promise<{ status?: string | string[]; filter?: string | string[] }> }) {
+export default async function TasksPage({ searchParams }: { searchParams: Promise<{ project?: string | string[]; status?: string | string[]; filter?: string | string[] }> }) {
   await connection();
   const params = await searchParams;
+  const initialProject = typeof params.project === "string" ? params.project : undefined;
   const requestedStatus = Array.isArray(params.status) ? params.status[0] : params.status;
   const requestedFilter = Array.isArray(params.filter) ? params.filter[0] : params.filter;
   const initialStatus = requestedFilter === "overdue"
@@ -28,7 +29,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
       .select("project_id")
       .eq("user_id", user.id);
     if (error) {
-      return <TaskList key={`${initialStatus}:${overdueBefore}`} tasks={[]} projects={[]} teamMembers={[]} loadError teamMembersError={false} permissions={permissions} initialStatus={initialStatus} overdueBefore={overdueBefore} />;
+      return <TaskList initialProject={initialProject} key={`${initialProject}:${initialStatus}:${overdueBefore}`} tasks={[]} projects={[]} teamMembers={[]} loadError teamMembersError={false} permissions={permissions} initialStatus={initialStatus} overdueBefore={overdueBefore} />;
     }
     visibleProjectIds = Array.from(new Set((memberships ?? [])
       .map(({ project_id }) => project_id)
@@ -36,7 +37,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   }
 
   if (visibleProjectIds?.length === 0) {
-    return <TaskList key={`${initialStatus}:${overdueBefore}`} tasks={[]} projects={[]} teamMembers={[]} loadError={false} teamMembersError={false} permissions={permissions} initialStatus={initialStatus} overdueBefore={overdueBefore} />;
+    return <TaskList initialProject={initialProject} key={`${initialProject}:${initialStatus}:${overdueBefore}`} tasks={[]} projects={[]} teamMembers={[]} loadError={false} teamMembersError={false} permissions={permissions} initialStatus={initialStatus} overdueBefore={overdueBefore} />;
   }
 
   let projectsQuery = supabase.from("projects").select("id,name").order("name", { ascending: true });
@@ -96,5 +97,5 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
     assigned_to_name: task.assigned_to ? memberNames.get(task.assigned_to) ?? null : null,
   }));
 
-  return <TaskList key={`${initialStatus}:${overdueBefore}`} tasks={tasks} projects={projects} teamMembers={teamMembers} loadError={tasksError} teamMembersError={teamMembersError} permissions={permissions} initialStatus={initialStatus} overdueBefore={overdueBefore} />;
+  return <TaskList initialProject={initialProject} key={`${initialProject}:${initialStatus}:${overdueBefore}`} tasks={tasks} projects={projects} teamMembers={teamMembers} loadError={tasksError} teamMembersError={teamMembersError} permissions={permissions} initialStatus={initialStatus} overdueBefore={overdueBefore} />;
 }

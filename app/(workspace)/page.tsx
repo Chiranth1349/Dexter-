@@ -44,6 +44,7 @@ function emptyDashboardData(permissions: { customers: boolean; projects: boolean
       categoryBreakdown: [],
     },
     activity: { available: permissions.activity, error: permissions.activity, items: [] },
+    performance: { error: false, months: [] },
   };
 }
 
@@ -65,6 +66,11 @@ export default async function HomePage() {
     activity: canReadCustomers || canReadProjects || canReadTasks || canReadExpenses || canReadSiteVisits,
   };
   const dashboardData = emptyDashboardData(permissions);
+  const monthStarts = Array.from({ length: 12 }, (_, index) => {
+    const now = new Date();
+    return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 11 + index, 1)).toISOString().slice(0, 10);
+  });
+  dashboardData.performance.months = monthStarts.map((month) => ({ month, projects: 0, expenses: 0 }));
 
   let projectScopeIds: string[] | null = null;
   let projectScopeError = false;
@@ -159,6 +165,17 @@ export default async function HomePage() {
     }
   }
 
+  if (canReadProjects && !projectScopeError && projectScopeIds?.length !== 0) {
+    const monthlyCounts = await Promise.all(monthStarts.map((start, index) => {
+      const end = index < 11 ? monthStarts[index + 1] : new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() + 1, 1)).toISOString().slice(0, 10);
+      let query = supabase.from("projects").select("id", { count: "exact", head: true }).gte("created_at", start).lt("created_at", end);
+      if (projectScopeIds) query = query.in("id", projectScopeIds);
+      return query;
+    }));
+    dashboardData.performance.error = monthlyCounts.some(({ error }) => Boolean(error));
+    monthlyCounts.forEach(({ count }, index) => { dashboardData.performance.months[index].projects = count ?? 0; });
+  } else if (projectScopeError) dashboardData.performance.error = true;
+
   const todayDate = new Date();
   const today = todayDate.toISOString().slice(0, 10);
   todayDate.setUTCDate(todayDate.getUTCDate() + 7);
@@ -241,10 +258,11 @@ export default async function HomePage() {
     } else {
       const amounts: (number | string | null)[] = [];
       const categories = new Map<string, number>();
-      let pageStart = 0;
+      let lastExpenseId: string | undefined;
       let expenseError = false;
       while (true) {
-        let query = supabase.from("expenses").select("id,amount,category").order("id", { ascending: true }).range(pageStart, pageStart + 999);
+        let query = supabase.from("expenses").select("id,amount,category,expense_date").order("id").limit(250);
+        if (lastExpenseId) query = query.gt("id", lastExpenseId);
         if (expenseProjectScopeIds) query = query.in("project_id", expenseProjectScopeIds);
         const { data: rows, error } = await query;
         if (error) { expenseError = true; break; }
@@ -254,16 +272,23 @@ export default async function HomePage() {
           const category = row.category?.trim() || "Uncategorized";
           const amount = Number(row.amount);
           if (!Number.isFinite(amount)) expenseError = true;
-          else categories.set(category, (categories.get(category) ?? 0) + amount);
+          else {
+            categories.set(category, (categories.get(category) ?? 0) + amount);
+            const month = dashboardData.performance.months.find((item) => item.month === `${row.expense_date?.slice(0, 7)}-01`);
+            if (month) month.expenses += amount;
+          }
         }
-        if (batch.length < 1000) break;
-        pageStart += batch.length;
+        if (!batch.length) break;
+        const nextId = batch.at(-1)?.id;
+        if (!nextId || nextId === lastExpenseId) { expenseError = true; break; }
+        lastExpenseId = nextId;
       }
       const totalAmount = amounts.reduce<number>((sum, amount) => {
         const value = Number(amount);
         return Number.isFinite(value) ? sum + value : sum;
       }, 0);
       dashboardData.expenses.error = expenseError;
+      dashboardData.performance.error ||= expenseError;
       dashboardData.expenses.count = metric(true, expenseError, expenseError ? null : amounts.length);
       dashboardData.expenses.total = metric(true, expenseError, expenseError ? null : totalAmount);
       dashboardData.expenses.categoryBreakdown = Array.from(categories, ([name, value]) => ({ name, value }))

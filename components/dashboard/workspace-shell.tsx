@@ -5,9 +5,11 @@ import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import {
   Bell, UserRound, Palette, BarChart3, BriefcaseBusiness, CalendarDays, Check, ChevronLeft, ChevronRight, ClipboardList, ListChecks,
-  FileText, LayoutDashboard, LogOut, Menu, Monitor, Moon, Package, Receipt, Settings, Sun, Users, X,
+  FileText, LayoutDashboard, LogOut, Menu, Monitor, Moon, Package, Receipt, Settings, Sun, Target, Users, X,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { activityPreferenceKey, saveBrowserPreference, useBrowserPreference } from "@/lib/settings/browser-preferences";
+import { ProfileAvatar } from "@/components/settings/profile-avatar";
 import { canAccessRoute, hasPermission, isDeferredReleaseRoute } from "@/lib/auth/permissions";
 import { GlobalSearch } from "./global-search";
 import { NotificationDropdown } from "./notification-dropdown";
@@ -17,12 +19,13 @@ import type { DashboardActivity, DashboardIdentity, DashboardProject, SearchSele
 const navigation = [
   { label: "Overview", href: "/", icon: LayoutDashboard },
   { label: "Customers", href: "/customers", icon: Users },
-  { label: "Sales & Quotations", href: "/sales-quotations", icon: FileText },
+  { label: "Sales Opportunities", href: "/sales-opportunities", icon: Target },
+  { label: "Quotations", href: "/sales-quotations", icon: FileText },
   { label: "Tenders", href: "/tenders", icon: ClipboardList },
   { label: "Projects", href: "/projects", icon: BriefcaseBusiness },
   { label: "Tasks", href: "/tasks", icon: ListChecks },
   { label: "Site Visits", href: "/site-visits", icon: CalendarDays },
-  { label: "Materials", href: "/materials", icon: Package },
+  { label: "Materials & Inventory", href: "/materials", icon: Package },
   { label: "Finance", href: "/finance", icon: Receipt },
   { label: "Reports", href: "/reports", icon: BarChart3 },
 ];
@@ -71,9 +74,13 @@ export function WorkspaceShell({ identity, children }: { identity: DashboardIden
   const router = useRouter();
   const [projects, setProjects] = useState<DashboardProject[]>([]);
   const [activities, setActivities] = useState<DashboardActivity[]>([]);
+  const mutedActivity = useBrowserPreference(activityPreferenceKey(identity.userId));
   const [activityAvailable, setActivityAvailable] = useState(false);
   const [activityError, setActivityError] = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const sidebarKey = `gridline-sidebar:${identity.userId}`;
+  const savedSidebar = useBrowserPreference(sidebarKey, "expanded");
+  const [temporarySidebar, setTemporarySidebar] = useState<boolean | null>(null);
+  const sidebarCollapsed = temporarySidebar ?? (savedSidebar === "compact");
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
   const [detailSelection, setDetailSelection] = useState<SearchSelection | null>(null);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
@@ -214,25 +221,26 @@ export function WorkspaceShell({ identity, children }: { identity: DashboardIden
           aria-label="Main navigation"
           className={`app-sidebar fixed left-0 top-0 z-20 h-dvh flex-col border-r transition-[width,transform] duration-200 motion-reduce:transition-none lg:flex lg:shadow-none ${mobileNavigationOpen ? "z-50 flex w-[min(18rem,calc(100vw-1.5rem))] translate-x-0" : "hidden -translate-x-full lg:translate-x-0"} ${sidebarCollapsed ? "lg:w-20" : "lg:w-64"}`}
         >
-          <div className={`flex h-20 shrink-0 items-center border-b border-slate-100 ${compactSidebar ? "justify-center px-3" : "justify-between px-5"}`}>
+          <div className={`flex shrink-0 items-center border-b border-slate-100 ${compactSidebar ? "min-h-24 flex-col justify-center gap-1 px-2 py-2" : "h-20 justify-between px-5"}`}>
             <Link href="/" onClick={() => setMobileNavigationOpen(false)} aria-label="Gridline overview" className="flex min-w-0 items-center gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-700 text-lg font-bold text-white">G</span>
               {!compactSidebar && <span className="min-w-0"><span className="block text-lg font-bold tracking-tight text-slate-900">GRIDLINE</span><span className="block truncate text-[9px] font-semibold tracking-[0.15em] text-slate-400">BUSINESS MANAGEMENT</span></span>}
             </Link>
             <button type="button" onClick={() => setMobileNavigationOpen(false)} aria-label="Close navigation" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 lg:hidden"><X size={19} aria-hidden="true" /></button>
-            <button type="button" onClick={() => setSidebarCollapsed((value) => !value)} aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"} title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"} className="hidden rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 lg:block">
+            <button type="button" onClick={() => setTemporarySidebar(saveBrowserPreference(sidebarKey, sidebarCollapsed ? "expanded" : "compact") ? null : !sidebarCollapsed)} aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"} title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"} className="hidden shrink-0 rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 lg:block">
               {sidebarCollapsed ? <ChevronRight size={17} aria-hidden="true" /> : <ChevronLeft size={17} aria-hidden="true" />}
             </button>
           </div>
 
-          <div className="flex-1 overflow-y-auto px-3 py-6">
+          <div className={`flex-1 overflow-y-auto py-6 ${compactSidebar ? "px-2" : "px-3"}`}>
             {!compactSidebar && <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">Workspace</p>}
             <nav aria-label="Workspace" className="space-y-1.5">
               {visibleNavigation.map((item) => {
                 const Icon = item.icon;
-                const active = pathname === item.href;
+                const active = pathname === item.href ||
+                  (item.href === "/projects" && (pathname.startsWith("/projects/") || pathname === "/project-360"));
                 return (
-                  <Link key={item.href} href={item.href} onClick={() => setMobileNavigationOpen(false)} aria-current={active ? "page" : undefined} title={compactSidebar ? item.label : undefined} className={`app-nav-link group flex min-h-11 items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${compactSidebar ? "justify-center" : ""}`}>
+                  <Link key={item.href} href={item.href} onClick={() => setMobileNavigationOpen(false)} aria-current={active ? "page" : undefined} title={compactSidebar ? item.label : undefined} className={`app-nav-link group flex min-h-11 items-center gap-3 rounded-xl py-2.5 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${compactSidebar ? "justify-center px-2" : "px-3.5"}`}>
                     <Icon size={18} className="shrink-0 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />{!compactSidebar && <span>{item.label}</span>}
                   </Link>
                 );
@@ -241,7 +249,7 @@ export function WorkspaceShell({ identity, children }: { identity: DashboardIden
           </div>
 
           <div className="shrink-0 border-t border-slate-100 p-3">
-            {canOpenSettings && <Link href="/settings" onClick={() => setMobileNavigationOpen(false)} aria-current={pathname === "/settings" ? "page" : undefined} title={compactSidebar ? "Settings" : undefined} className={`app-nav-link flex min-h-11 items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${compactSidebar ? "justify-center" : ""}`}>
+            {canOpenSettings && <Link href="/settings" onClick={() => setMobileNavigationOpen(false)} aria-current={pathname === "/settings" ? "page" : undefined} title={compactSidebar ? "Settings" : undefined} className={`app-nav-link flex min-h-11 items-center gap-3 rounded-xl py-2.5 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${compactSidebar ? "justify-center px-2" : "px-3.5"}`}>
               <Settings size={19} aria-hidden="true" />{!compactSidebar && <span>Settings</span>}
             </Link>}
             <div className="relative mt-2">
@@ -256,7 +264,7 @@ export function WorkspaceShell({ identity, children }: { identity: DashboardIden
                 title={compactSidebar ? `${identity.displayName} — ${identity.roleLabel}` : undefined}
                 className={`flex w-full items-center gap-3 rounded-xl bg-slate-50 p-2.5 text-left transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${compactSidebar ? "justify-center" : ""}`}
               >
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-100 text-xs font-bold text-blue-700">{identity.initials}</span>
+                <ProfileAvatar userId={identity.userId} initials={identity.initials} className="flex h-9 w-9 text-xs" />
                 {!compactSidebar && <span className="min-w-0 flex-1"><span className="block truncate text-xs font-semibold text-slate-800">{identity.displayName}</span><span className="block whitespace-normal break-words text-[10px] leading-4 text-slate-500">{identity.roleLabel}</span></span>}
                 {!compactSidebar && <ChevronRight size={15} className={`shrink-0 text-slate-400 transition-transform ${profileMenuOpen ? "rotate-[-90deg]" : "rotate-90"}`} aria-hidden="true" />}
               </button>
@@ -339,8 +347,8 @@ export function WorkspaceShell({ identity, children }: { identity: DashboardIden
           <header className="app-topbar sticky top-0 z-30 flex min-h-16 min-w-0 items-center gap-2 border-b px-3 py-3 sm:gap-3 sm:px-4 md:px-7">
             <button ref={menuButtonRef} type="button" onClick={() => setMobileNavigationOpen(true)} aria-label="Open navigation" aria-expanded={mobileNavigationOpen} aria-controls="dashboard-navigation" className="shrink-0 rounded-xl p-2 text-slate-600 transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 lg:hidden"><Menu size={21} aria-hidden="true" /></button>
             {pathname === "/" ? <GlobalSearch projects={projects} onSelect={(selection) => setDetailSelection(selection)} /> : <div className="hidden min-w-0 flex-1 sm:block"><p className="text-sm font-semibold tracking-tight text-slate-800">Gridline Workspace</p><p className="mt-0.5 text-[11px] text-slate-500">Project operations</p></div>}
-            <NotificationDropdown triggerRef={notificationButton} activities={activities} available={activityAvailable} error={activityError} align={pathname === "/" ? "right" : "left"} />
-            <div className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-100 text-xs font-bold text-blue-700 sm:flex" aria-label={`Signed in as ${identity.displayName}`} title={identity.displayName}>{identity.initials}</div>
+            <NotificationDropdown triggerRef={notificationButton} activities={activities.filter(activity => !mutedActivity.split(",").includes(activity.id.split(":")[0]))} available={activityAvailable} error={activityError} />
+            <div aria-label={`Signed in as ${identity.displayName}`} title={identity.displayName}><ProfileAvatar userId={identity.userId} initials={identity.initials} className="hidden h-9 w-9 text-xs sm:flex" /></div>
           </header>
 
           {children}

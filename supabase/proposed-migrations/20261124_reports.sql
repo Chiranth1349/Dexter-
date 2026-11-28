@@ -2,4 +2,4 @@
 -- Reports read and aggregate existing operational tables under their existing RLS policies.
 -- No report-specific tables, materialized views, bypass functions, grants, or Storage objects are required.
 -- Expected sources: customers, projects, tasks, site_visits, expenses, sales_opportunities,
--- quotations, tenders, materials, and material_stock_movements.
+-- quotations, tenders, materials, and stock_transactions (warehouse ledger).

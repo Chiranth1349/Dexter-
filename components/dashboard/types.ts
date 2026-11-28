@@ -66,9 +66,14 @@ export type DashboardData = {
     error: boolean;
     items: DashboardActivity[];
   };
+  performance: {
+    error: boolean;
+    months: { month: string; projects: number; expenses: number }[];
+  };
 };
 
 export type DashboardIdentity = {
+  userId: string;
   displayName: string;
   initials: string;
   roleLabel: string;

@@ -10,6 +10,18 @@ type DialogProps = {
   size?: "medium" | "large";
 };
 
+function getTabStops(dialog: HTMLElement) {
+  return Array.from(dialog.querySelectorAll<HTMLElement>(
+    'button, input, select, textarea, a[href], [tabindex], [contenteditable="true"]',
+  )).filter((element) =>
+    element.tabIndex >= 0 &&
+    !element.matches(":disabled, input[type=hidden]") &&
+    !element.closest("[hidden], [inert]") &&
+    element.getClientRects().length > 0 &&
+    getComputedStyle(element).visibility === "visible",
+  );
+}
+
 export function Dialog({ title, onClose, children, size = "medium" }: DialogProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -18,9 +30,7 @@ export function Dialog({ title, onClose, children, size = "medium" }: DialogProp
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const firstFocusable = dialogRef.current?.querySelector<HTMLElement>(
-      'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex="0"]'
-    );
+    const firstFocusable = dialogRef.current ? getTabStops(dialogRef.current)[0] : undefined;
     (firstFocusable ?? dialogRef.current)?.focus();
 
     return () => {
@@ -37,9 +47,7 @@ export function Dialog({ title, onClose, children, size = "medium" }: DialogProp
     }
 
     if (event.key !== "Tab" || !dialogRef.current) return;
-    const focusable = Array.from(dialogRef.current.querySelectorAll<HTMLElement>(
-      'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex="0"]'
-    )).filter((element) => !element.hasAttribute("hidden"));
+    const focusable = getTabStops(dialogRef.current);
     if (focusable.length === 0) {
       event.preventDefault();
       dialogRef.current.focus();
@@ -48,6 +56,11 @@ export function Dialog({ title, onClose, children, size = "medium" }: DialogProp
 
     const first = focusable[0];
     const last = focusable[focusable.length - 1];
+    if (!focusable.some((element) => element === document.activeElement)) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+      return;
+    }
     if (event.shiftKey && document.activeElement === first) {
       event.preventDefault();
       last.focus();
@@ -84,7 +97,7 @@ export function Dialog({ title, onClose, children, size = "medium" }: DialogProp
             <X size={19} aria-hidden="true" />
           </button>
         </div>
-        <div className="p-5 sm:p-6">{children}</div>
+        <div className="p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-6">{children}</div>
       </div>
     </div>
   );

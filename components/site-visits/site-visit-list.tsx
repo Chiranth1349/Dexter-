@@ -31,16 +31,17 @@ function formatDate(value: string) {
   return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" }).format(date);
 }
 
-export function SiteVisitList({ visits, projects, loadError, projectLookupError, permissions }: {
+export function SiteVisitList({ visits, projects, loadError, projectLookupError, permissions, initialProject }: {
   visits: SiteVisitRecord[];
   projects: ProjectOption[];
   loadError: boolean;
   projectLookupError: boolean;
+  initialProject?: string;
   permissions: Permissions;
 }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
-  const [projectFilter, setProjectFilter] = useState("all");
+  const [projectFilter, setProjectFilter] = useState(projects.some(project => project.id === initialProject) ? (initialProject ?? "all") : "all");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [selected, setSelected] = useState<SiteVisitRecord | null>(null);
@@ -63,6 +64,7 @@ export function SiteVisitList({ visits, projects, loadError, projectLookupError,
   function beginCreate() { setNotice(""); setFormError(""); setFormTarget(null); }
   function beginEdit(visit: SiteVisitRecord) { setSelected(null); setNotice(""); setFormError(""); setFormTarget(visit); }
   function onRowKeyDown(event: KeyboardEvent<HTMLTableRowElement>, visit: SiteVisitRecord) {
+    if (event.target !== event.currentTarget) return;
     if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelected(visit); }
   }
   function clearFilters() { setQuery(""); setProjectFilter("all"); setDateFrom(""); setDateTo(""); }

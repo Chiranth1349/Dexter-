@@ -3,8 +3,10 @@ import { SiteVisitList, type SiteVisitRecord } from "@/components/site-visits/si
 import { canReadAllProjects, hasPermission } from "@/lib/auth/permissions";
 import { requireServerPermission } from "@/lib/auth/server";
 
-export default async function SiteVisitsPage() {
+export default async function SiteVisitsPage({ searchParams }: { searchParams?: Promise<{ project?: string | string[] }> } = {}) {
   await connection();
+  const requestedProject = (await searchParams)?.project;
+  const initialProject = typeof requestedProject === "string" ? requestedProject : undefined;
   const { supabase, user, roles } = await requireServerPermission("site_visits:read");
   const permissions = {
     create: hasPermission(roles, "site_visits:create"),
@@ -15,11 +17,11 @@ export default async function SiteVisitsPage() {
   let visibleProjectIds: string[] | null = null;
   if (!canReadAllProjects(roles)) {
     const { data, error } = await supabase.from("project_members").select("project_id").eq("user_id", user.id);
-    if (error) return <SiteVisitList visits={[]} projects={[]} loadError projectLookupError={false} permissions={permissions} />;
+    if (error) return <SiteVisitList key={initialProject} initialProject={initialProject} visits={[]} projects={[]} loadError projectLookupError={false} permissions={permissions} />;
     visibleProjectIds = Array.from(new Set((data ?? []).map(({ project_id }) => project_id).filter((id): id is string => Boolean(id))));
   }
 
-  if (visibleProjectIds?.length === 0) return <SiteVisitList visits={[]} projects={[]} loadError={false} projectLookupError={false} permissions={permissions} />;
+  if (visibleProjectIds?.length === 0) return <SiteVisitList key={initialProject} initialProject={initialProject} visits={[]} projects={[]} loadError={false} projectLookupError={false} permissions={permissions} />;
 
   let projectQuery = supabase.from("projects").select("id,name").order("name", { ascending: true });
   if (visibleProjectIds) projectQuery = projectQuery.in("id", visibleProjectIds);
@@ -54,5 +56,5 @@ export default async function SiteVisitsPage() {
     visited_by_name: visit.visited_by ? visitors[visit.visited_by] ?? "Team member" : "Unknown team member",
   }));
 
-  return <SiteVisitList visits={visits} projects={projects} loadError={loadError} projectLookupError={projectLookupError} permissions={permissions} />;
+  return <SiteVisitList key={initialProject} initialProject={initialProject} visits={visits} projects={projects} loadError={loadError} projectLookupError={projectLookupError} permissions={permissions} />;
 }

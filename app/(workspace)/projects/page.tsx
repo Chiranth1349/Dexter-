@@ -5,18 +5,19 @@ import { requireRouteAccess } from "@/lib/auth/server";
 import { canReadAllCustomers, canReadAllProjects, hasPermission } from "@/lib/auth/permissions";
 import { PROJECT_STATUSES } from "@/lib/statuses";
 
-export default async function ProjectsPage({ searchParams }: { searchParams: Promise<{ status?: string | string[] }> }) {
+export default async function ProjectsPage({ searchParams }: { searchParams: Promise<{ status?: string | string[]; view?: string | string[] }> }) {
   await connection();
   const params = await searchParams;
+  const selectProject = params.view === "360";
   const requestedStatus = Array.isArray(params.status) ? params.status[0] : params.status;
   const initialStatus = PROJECT_STATUSES.includes(requestedStatus as (typeof PROJECT_STATUSES)[number])
     ? requestedStatus as string
     : "all";
   const { supabase, user, roles } = await requireRouteAccess("/projects");
   const permissions = {
-    create: hasPermission(roles, "projects:create"),
-    update: hasPermission(roles, "projects:update"),
-    delete: hasPermission(roles, "projects:delete"),
+    create: !selectProject && hasPermission(roles, "projects:create"),
+    update: !selectProject && hasPermission(roles, "projects:update"),
+    delete: !selectProject && hasPermission(roles, "projects:delete"),
   };
 
   let customerOptions: { id: string; name: string }[] = [];
@@ -38,7 +39,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
       .eq("user_id", user.id);
 
     if (membershipError) {
-      return <ProjectList key={initialStatus} projects={[]} loadError customerLookupError={false} customerOptions={[]} customerOptionsError={false} permissions={permissions} initialStatus={initialStatus} />;
+      return <ProjectList key={initialStatus} selectProject={selectProject} projects={[]} loadError customerLookupError={false} customerOptions={[]} customerOptionsError={false} permissions={permissions} initialStatus={initialStatus} />;
     }
 
     assignedProjectIds = Array.from(new Set((memberships ?? [])
@@ -47,7 +48,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
   }
 
   if (assignedProjectIds?.length === 0) {
-    return <ProjectList key={initialStatus} projects={[]} loadError={false} customerLookupError={false} customerOptions={customerOptions} customerOptionsError={customerOptionsError} permissions={permissions} initialStatus={initialStatus} />;
+    return <ProjectList key={initialStatus} selectProject={selectProject} projects={[]} loadError={false} customerLookupError={false} customerOptions={customerOptions} customerOptionsError={customerOptionsError} permissions={permissions} initialStatus={initialStatus} />;
   }
 
   let projectsQuery = supabase
@@ -86,6 +87,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
 
   return <ProjectList
     key={initialStatus}
+    selectProject={selectProject}
     projects={projects}
     loadError={Boolean(error)}
     customerLookupError={customerLookupError}

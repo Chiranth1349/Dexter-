@@ -11,12 +11,12 @@ const schemaMessage = "Sales Opportunities is waiting for its approved database 
 function missingSchema(error: unknown) { return Boolean(error && typeof error === "object" && "code" in error && (error.code === "PGRST205" || error.code === "42P01")); }
 
 function normalize(input: OpportunityInput): OpportunityInput | string {
-  const value = { ...input, title: input?.title?.trim() ?? "", customer_id: input?.customer_id?.trim() ?? "", project_id: input?.project_id?.trim() ?? "", description: input?.description?.trim() ?? "", stage: input?.stage?.trim() ?? "", expected_close_date: input?.expected_close_date?.trim() ?? "", estimated_value: Number(input?.estimated_value), probability: Number(input?.probability) };
+  const value = { title: input?.title?.trim() ?? "", customer_id: input?.customer_id?.trim() ?? "", project_id: input?.project_id?.trim() ?? "", description: input?.description?.trim() ?? "", stage: input?.stage?.trim() ?? "", expected_close_date: input?.expected_close_date?.trim() ?? "", estimated_value: Number(input?.estimated_value), probability: Number(input?.probability) };
   if (!value.title) return "Enter an opportunity title.";
   if (!uuid.test(value.customer_id)) return "Select a customer.";
   if (value.project_id && !uuid.test(value.project_id)) return "Select a valid project or leave it blank.";
   if (!(OPPORTUNITY_STAGES as readonly string[]).includes(value.stage)) return "Select a valid opportunity stage.";
-  if (!Number.isFinite(value.estimated_value) || value.estimated_value < 0) return "Estimated value cannot be negative.";
+  if (!Number.isFinite(value.estimated_value) || value.estimated_value < 0 || value.estimated_value > 999999999999.99) return "Enter an estimated value from 0 to 999999999999.99.";
   if (!Number.isInteger(value.probability) || value.probability < 0 || value.probability > 100) return "Probability must be a whole number from 0 to 100.";
   if (value.expected_close_date && !/^\d{4}-\d{2}-\d{2}$/.test(value.expected_close_date)) return "Enter a valid expected close date.";
   return value;
@@ -59,11 +59,34 @@ export async function updateOpportunity(id: string, input: OpportunityInput): Pr
     const probe = await context.supabase.from("sales_opportunities").select("id").limit(1); if (probe.error) return failure(probe.error);
     const value = normalize(input); if (typeof value === "string") return { ok: false, message: value };
     const relationError = await validateRelations(context.supabase, value); if (relationError) return { ok: false, message: relationError };
-    let query = context.supabase.from("sales_opportunities").update({ ...value, project_id: value.project_id || null, description: value.description || null, expected_close_date: value.expected_close_date || null }).eq("id", id);
+    let query = context.supabase.from("sales_opportunities").update({ ...value, project_id: value.project_id || null, description: value.description || null, expected_close_date: value.expected_close_date || null }).eq("id", id).is("archived_at", null);
     if (!context.roles.includes("Administrator")) query = query.eq("owner_id", context.user.id);
     const { data, error } = await query.select("id").maybeSingle();
     if (error) return failure(error); if (!data) return { ok: false, message: "Opportunity was not found or is outside your access." }; return { ok: true };
   } catch (error) { return failure(error); }
+}
+
+export async function setOpportunityArchived(id: string, archived: boolean): Promise<OpportunityActionResult> {
+  try {
+    if (!uuid.test(id)) return { ok: false, message: "Select a valid opportunity." };
+    const context = await requireServerPermission("sales_opportunities:update");
+    if (typeof archived !== "boolean") return { ok: false, message: "Select archive or restore." };
+    const probe = await context.supabase.from("sales_opportunities").select("id").limit(1);
+    if (probe.error) return failure(probe.error);
+
+    let query = context.supabase
+      .from("sales_opportunities")
+      .update({ archived_at: archived ? new Date().toISOString() : null })
+      .eq("id", id);
+    if (!context.roles.includes("Administrator")) query = query.eq("owner_id", context.user.id);
+
+    const { data, error } = await query.select("id").maybeSingle();
+    if (error) return failure(error);
+    if (!data) return { ok: false, message: "Opportunity was not found or is outside your access." };
+    return { ok: true };
+  } catch (error) {
+    return failure(error);
+  }
 }
 
 export async function deleteOpportunity(id: string): Promise<OpportunityActionResult> {

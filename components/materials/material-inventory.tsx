@@ -1,6 +1,311 @@
-"use client";import{useState,type FormEvent,type ReactNode}from"react";import{useRouter}from"next/navigation";import{AlertCircle,ArrowLeftRight,Package,Pencil,Search,Trash2,TriangleAlert}from"lucide-react";import{Dialog}from"@/components/dashboard/dialog";import{DirectoryToolbar}from"@/components/ui/directory-toolbar";import{ModuleHeader}from"@/components/ui/module-header";import{STOCK_MOVEMENT_TYPES}from"@/lib/statuses";import{createMaterial,deleteMaterial,recordStockMovement,updateMaterial,type MaterialInput,type MaterialResult,type MovementInput}from"@/app/(workspace)/materials/actions";
-export type MaterialRecord={id:string;material_code:string;name:string;category:string;unit:string;stock_quantity:number|string;low_stock_threshold:number|string;unit_cost:number|string;is_active:boolean;created_at:string;updated_at:string};export type MovementRecord={id:string;material_id:string;movement_type:string;quantity:number|string;unit_cost:number|string;project_id:string|null;notes:string|null;occurred_at:string;created_at:string};type Option={id:string;name:string};
-export function MaterialInventory({materials,movements,projects,permissions,schemaUnavailable=false,loadError=false}:{materials:MaterialRecord[];movements:MovementRecord[];projects:Option[];permissions:{create:boolean;update:boolean;delete:boolean;move:boolean};schemaUnavailable?:boolean;loadError?:boolean}){const r=useRouter();const[q,setQ]=useState("");const[category,setCategory]=useState("");const[low,setLow]=useState(false);const[detail,setDetail]=useState<MaterialRecord|null>(null);const[edit,setEdit]=useState<MaterialRecord|null|undefined>();const[move,setMove]=useState<MaterialRecord|null>(null);const[del,setDel]=useState<MaterialRecord|null>(null);const[notice,setNotice]=useState("");const[error,setError]=useState("");const[busy,setBusy]=useState(false);const cats=[...new Set(materials.map(x=>x.category))].sort();const rows=materials.filter(x=>(!category||x.category===category)&&(!low||Number(x.stock_quantity)<=Number(x.low_stock_threshold))&&(!q||[x.material_code,x.name,x.category,x.unit].some(v=>v.toLowerCase().includes(q.toLowerCase()))));const history=(id:string)=>movements.filter(x=>x.material_id===id);async function save(v:MaterialInput):Promise<MaterialResult>{const out=edit?await updateMaterial(edit.id,v):await createMaterial(v);if(out.ok){setEdit(undefined);setNotice(edit?"Material updated.":"Material created.");r.refresh()}return out}async function remove(){if(!del)return;setBusy(true);const out=await deleteMaterial(del.id);setBusy(false);if(!out.ok)return setError(out.message);setDel(null);setNotice("Material deleted.");r.refresh()}return <div className="app-page space-y-6"><ModuleHeader title="Materials & Inventory" description="Monitor catalogue items, stock levels, movements and project allocations." countLabel="Material count" count={schemaUnavailable||loadError?"—":materials.length} icon={Package} action={permissions.create?{label:"Add material",disabled:schemaUnavailable,onClick:()=>setEdit(null)}:undefined}/>{notice&&<p className="app-feedback app-feedback-success">{notice}</p>}{schemaUnavailable?<Migration/>:<section className="app-card"><DirectoryToolbar title="Material catalogue" summary={`Showing ${rows.length} of ${materials.length} materials`}><label className="app-filter-control relative"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/><span className="sr-only">Search materials</span><input className="app-control py-2.5 pl-9" placeholder="Search materials" value={q} onChange={e=>setQ(e.target.value)}/></label><label className="app-filter-control"><span className="sr-only">Category</span><select className="app-control p-2.5" value={category} onChange={e=>setCategory(e.target.value)}><option value="">All categories</option>{cats.map(x=><option key={x}>{x}</option>)}</select></label><label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={low} onChange={e=>setLow(e.target.checked)}/>Low stock only</label></DirectoryToolbar>{loadError?<Empty text="Inventory could not be loaded"/>:rows.length===0?<Empty text={materials.length?"No matching materials":"No materials yet"}/>:<div className="app-table-scroll"><table className="app-data-table w-full min-w-[950px] text-left text-sm"><thead className="bg-slate-50 text-xs text-slate-500"><tr><th className="p-4">Material</th><th className="p-4">Category</th><th className="p-4">Stock</th><th className="p-4">Threshold</th><th className="p-4">Unit cost</th><th className="p-4">Status</th><th/></tr></thead><tbody>{rows.map(x=>{const isLow=Number(x.stock_quantity)<=Number(x.low_stock_threshold);return <tr key={x.id} onClick={()=>setDetail(x)} className="cursor-pointer border-t border-slate-100 hover:bg-blue-50/50"><th className="p-4"><b className="block text-slate-900">{x.name}</b><small className="text-slate-500">{x.material_code}</small></th><td className="p-4">{x.category}</td><td className="p-4 font-semibold">{x.stock_quantity} {x.unit}</td><td className="p-4">{x.low_stock_threshold} {x.unit}</td><td className="p-4">{money(x.unit_cost)}</td><td className="p-4">{isLow?<span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-1 text-xs text-amber-800"><TriangleAlert size={13}/>Low stock</span>:<span className="rounded-full bg-emerald-100 px-2 py-1 text-xs text-emerald-800">In stock</span>}</td><td><div className="flex">{permissions.move&&<button title="Record movement" className="p-2 text-blue-700" onClick={e=>{e.stopPropagation();setMove(x)}}><ArrowLeftRight size={16}/></button>}{permissions.update&&<button title="Edit" className="p-2" onClick={e=>{e.stopPropagation();setEdit(x)}}><Pencil size={16}/></button>}{permissions.delete&&<button title="Delete" className="p-2 text-red-600" onClick={e=>{e.stopPropagation();setDel(x);setError("")}}><Trash2 size={16}/></button>}</div></td></tr>})}</tbody></table></div>}</section>}{detail&&<Dialog title="Material details" size="large" onClose={()=>setDetail(null)}><div className="space-y-5"><div><small className="font-semibold text-blue-700">{detail.material_code}</small><h3 className="text-xl font-bold text-slate-900">{detail.name}</h3><p className="text-sm text-slate-500">{detail.category} · {detail.unit}</p></div><dl className="grid grid-cols-3 gap-4"><D label="Available stock" value={`${detail.stock_quantity} ${detail.unit}`}/><D label="Low-stock threshold" value={`${detail.low_stock_threshold} ${detail.unit}`}/><D label="Unit cost" value={money(detail.unit_cost)}/></dl><h4 className="font-semibold text-slate-900">Movement history</h4>{history(detail.id).length?<div className="max-h-64 overflow-auto rounded-xl border border-slate-200">{history(detail.id).map(x=><div key={x.id} className="flex justify-between border-b border-slate-100 p-3 text-sm"><span><b>{x.movement_type}</b><small className="block text-slate-500">{x.notes||date(x.occurred_at)}</small></span><span>{x.quantity} {detail.unit}</span></div>)}</div>:<p className="text-sm text-slate-500">No stock movements recorded.</p>}</div></Dialog>}{edit!==undefined&&<MaterialForm item={edit} onClose={()=>setEdit(undefined)} onSave={save}/>} {move&&<MovementForm material={move} projects={projects} onClose={()=>setMove(null)} onSaved={()=>{setMove(null);setNotice("Stock movement recorded.");r.refresh()}}/>}{del&&<Dialog title="Delete material?" onClose={()=>!busy&&setDel(null)}><p className="text-sm">Delete <strong>{del.name}</strong>?</p>{error&&<p className="mt-3 text-red-700">{error}</p>}<div className="app-form-actions mt-4"><button className="app-button app-button-secondary" onClick={()=>setDel(null)}>Cancel</button><button className="app-button app-button-danger" onClick={remove}>Delete</button></div></Dialog>}</div>}
-function MaterialForm({item,onClose,onSave}:{item:MaterialRecord|null;onClose:()=>void;onSave:(v:MaterialInput)=>Promise<MaterialResult>}){const[f,setF]=useState<MaterialInput>(()=>item?{material_code:item.material_code,name:item.name,category:item.category,unit:item.unit,stock_quantity:Number(item.stock_quantity),low_stock_threshold:Number(item.low_stock_threshold),unit_cost:Number(item.unit_cost),is_active:item.is_active}:{material_code:"",name:"",category:"",unit:"",stock_quantity:0,low_stock_threshold:0,unit_cost:0,is_active:true});const[error,setError]=useState("");const[busy,setBusy]=useState(false);const u=(k:keyof MaterialInput,v:string|number|boolean)=>setF(c=>({...c,[k]:v}));async function submit(e:FormEvent){e.preventDefault();setBusy(true);const o=await onSave(f);if(!o.ok)setError(o.message);setBusy(false)}return <Dialog title={item?"Edit material":"Add material"} size="large" onClose={onClose}><form onSubmit={submit} className="space-y-4"><div className="grid gap-4 sm:grid-cols-2"><F label="Material code"><input required className="app-control p-2.5" value={f.material_code} onChange={e=>u("material_code",e.target.value)}/></F><F label="Name"><input required className="app-control p-2.5" value={f.name} onChange={e=>u("name",e.target.value)}/></F><F label="Category"><input required className="app-control p-2.5" value={f.category} onChange={e=>u("category",e.target.value)}/></F><F label="Unit"><input required className="app-control p-2.5" placeholder="kg, unit, m²…" value={f.unit} onChange={e=>u("unit",e.target.value)}/></F>{!item&&<F label="Opening stock"><input type="number" min="0" step=".001" className="app-control p-2.5" value={f.stock_quantity} onChange={e=>u("stock_quantity",Number(e.target.value))}/></F>}<F label="Low-stock threshold"><input type="number" min="0" step=".001" className="app-control p-2.5" value={f.low_stock_threshold} onChange={e=>u("low_stock_threshold",Number(e.target.value))}/></F><F label="Unit cost"><input type="number" min="0" step=".01" className="app-control p-2.5" value={f.unit_cost} onChange={e=>u("unit_cost",Number(e.target.value))}/></F></div>{error&&<p className="text-red-700">{error}</p>}<div className="app-form-actions"><button type="button" className="app-button app-button-secondary" onClick={onClose}>Cancel</button><button className="app-button app-button-primary" disabled={busy}>{busy?"Saving…":"Save material"}</button></div></form></Dialog>}
-function MovementForm({material,projects,onClose,onSaved}:{material:MaterialRecord;projects:Option[];onClose:()=>void;onSaved:()=>void}){const[f,setF]=useState<MovementInput>({material_id:material.id,movement_type:"Purchase",quantity:1,unit_cost:Number(material.unit_cost),project_id:"",notes:"",occurred_at:new Date().toISOString().slice(0,16)});const[error,setError]=useState("");const[busy,setBusy]=useState(false);const u=(k:keyof MovementInput,v:string|number)=>setF(c=>({...c,[k]:v}));async function submit(e:FormEvent){e.preventDefault();setBusy(true);const o=await recordStockMovement(f);setBusy(false);if(!o.ok)return setError(o.message);onSaved()}return <Dialog title={`Record movement · ${material.name}`} onClose={onClose}><form onSubmit={submit} className="space-y-4"><F label="Movement type"><select className="app-control p-2.5" value={f.movement_type} onChange={e=>u("movement_type",e.target.value)}>{STOCK_MOVEMENT_TYPES.map(x=><option key={x}>{x}</option>)}</select></F><F label={`Quantity (${material.unit})`}><input type="number" step=".001" required className="app-control p-2.5" value={f.quantity} onChange={e=>u("quantity",Number(e.target.value))}/></F><F label="Unit cost"><input type="number" min="0" step=".01" className="app-control p-2.5" value={f.unit_cost} onChange={e=>u("unit_cost",Number(e.target.value))}/></F>{(f.movement_type==="Allocation"||f.movement_type==="Usage")&&<F label="Project"><select required={f.movement_type==="Allocation"} className="app-control p-2.5" value={f.project_id} onChange={e=>u("project_id",e.target.value)}><option value="">No project</option>{projects.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></F>}<F label="Occurred at"><input type="datetime-local" className="app-control p-2.5" value={f.occurred_at} onChange={e=>u("occurred_at",e.target.value)}/></F><F label="Notes"><textarea className="app-control p-2.5" value={f.notes} onChange={e=>u("notes",e.target.value)}/></F>{error&&<p className="text-red-700">{error}</p>}<div className="app-form-actions"><button type="button" className="app-button app-button-secondary" onClick={onClose}>Cancel</button><button className="app-button app-button-primary" disabled={busy}>{busy?"Recording…":"Record movement"}</button></div></form></Dialog>}
-function F({label,children}:{label:string;children:ReactNode}){return <label><span className="mb-1 block text-sm font-semibold text-slate-700">{label}</span>{children}</label>}function D({label,value}:{label:string;value:string}){return <div><dt className="text-xs text-slate-500">{label}</dt><dd className="font-semibold text-slate-900">{value}</dd></div>}function Empty({text}:{text:string}){return <div className="p-12 text-center text-sm text-slate-600">{text}</div>}function Migration(){return <section className="app-card p-8 text-center"><AlertCircle className="mx-auto text-amber-600"/><h2 className="mt-3 font-bold text-slate-900">Inventory migration required</h2><p className="mt-2 text-sm text-slate-600">Catalogue and atomic stock movement features remain disabled until the proposed schema and RPC are approved.</p></section>}function money(v:number|string){return new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(Number(v)||0)}function date(v:string){return new Intl.DateTimeFormat("en-US",{dateStyle:"medium",timeStyle:"short"}).format(new Date(v))}
+"use client";
+
+import { useMoney, useWorkspaceCurrency } from "@/components/settings/workspace-currency";
+
+import { useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Package } from "lucide-react";
+import { Dialog } from "@/components/dashboard/dialog";
+import { ModuleHeader } from "@/components/ui/module-header";
+import { runInventoryWorkflow, saveInventoryCatalogue } from "@/app/(workspace)/materials/actions";
+import type { AppPermission } from "@/lib/auth/permissions";
+import { submitPendingInventoryWorkflow } from "@/lib/inventory/pending-workflow";
+import {
+  catalogue, workflows, type Catalogue, type InventoryField, type InventoryInput,
+  type InventoryLine, type InventoryOptions, type InventoryResult, type Workflow,
+} from "@/lib/inventory/workflows";
+
+type Row = Record<string, string | number | boolean | null | Row[]>;
+type InventoryData = Record<string, Row[]>;
+type Edit = { table: Catalogue; row?: Row } | { workflow: Workflow };
+const value = (row: Row, key: string) => String(row[key] ?? "");
+const children = (row: Row, key: string) => Array.isArray(row[key]) ? row[key] : [];
+const option = (row: Row, label: string, key = "id") => ({ id: value(row, key), label });
+const emptyLine = (): InventoryLine => ({ material_id: "", quantity: "", unit_cost: "" });
+
+export function MaterialInventory({ data, errors, schemaErrors, permissions, actorId, finance, balanceNext, balanceHasCursor }: {
+  data: InventoryData; errors: string[]; permissions: AppPermission[]; actorId: string; finance: boolean;
+  schemaErrors: string[];
+  balanceNext: string | null; balanceHasCursor: boolean;
+}) {
+  const money = useMoney();
+  const router = useRouter();
+  const [edit, setEdit] = useState<Edit | null>(null);
+  const [notice, setNotice] = useState("");
+  const [retryMessage, setRetryMessage] = useState("");
+  const [retrying, setRetrying] = useState(false);
+  async function retryPending() {
+    setRetrying(true);
+    try {
+      const result = await sendInventoryWorkflow(actorId);
+      setRetryMessage(result.ok ? "Pending inventory workflow confirmed." : result.message);
+      if (result.ok) router.refresh();
+    } catch {
+      setRetryMessage("The pending workflow could not be confirmed. Retry again before starting another workflow.");
+    } finally {
+      setRetrying(false);
+    }
+  }
+  const name = (group: string, id: string) => {
+    const row = data[group]?.find(item => item.id === id);
+    return row ? value(row, "name") : "Unavailable";
+  };
+  const materials = data.materials ?? [];
+  const warehouses = data.warehouses ?? [];
+  const purchases = data.purchase ?? [];
+  const requests = data.requests ?? [];
+  const transfers = data.transfers ?? [];
+  const allocations = data.allocations ?? [];
+  const returns = data.returns ?? [];
+  const totals = new Map((data.totals ?? []).map(row => [row.material_id, row.available_quantity]));
+  const purchaseLines = purchases.flatMap(order => children(order, "purchase_order_items").map(line => ({ order, line })));
+  const requestLines = requests.flatMap(request => children(request, "material_request_items").map(line => ({ request, line })));
+  const transferLines = transfers.flatMap(transfer => children(transfer, "stock_transfer_items").map(line => ({ transfer, line })));
+  const requestLabel = ({ request, line }: typeof requestLines[number]) =>
+    `${request.request_number} · ${name("materials", value(line, "material_id"))}`;
+  const remaining = (line: Row, total: string, completed: string) => Number(line[total]) - Number(line[completed]);
+  const allocationLabel = (issueId: string) => {
+    const row = allocations.find(item => item.issue_transaction_id === issueId);
+    if (!row) return "Original issue outside this view";
+    return `${name("materials", value(row, "material_id"))} · ${name("warehouses", value(row, "warehouse_id"))} · ${issueId.slice(0, 8)}`;
+  };
+  const returnOptions = returns.filter(row => !row.return_transaction_id);
+  const options: InventoryOptions = {
+    materials: materials.filter(row => row.is_active).map(row => option(row, `${row.material_code} · ${row.name}`)),
+    warehouses: warehouses.filter(row => row.is_active).map(row => option(row, `${row.warehouse_code} · ${row.name}`)),
+    suppliers: (data.suppliers ?? []).filter(row => row.is_active).map(row => option(row, value(row, "name"))),
+    projects: (data.projects ?? []).map(row => option(row, value(row, "name"))),
+    profiles: (data.profiles ?? []).map(row => option(row, value(row, "full_name") || "Active profile")),
+    draftOrders: purchases.filter(row => row.status === "Draft").map(row => option(row, value(row, "purchase_order_number"))),
+    purchaseItems: purchaseLines.filter(({ order, line }) =>
+      ["Approved", "Partially Received"].includes(value(order, "status")) && remaining(line, "quantity_ordered", "quantity_received") > 0
+    ).map(({ order, line }) => option(line, `${order.purchase_order_number} · ${name("materials", value(line, "material_id"))} · ${remaining(line, "quantity_ordered", "quantity_received")} outstanding`)),
+    pendingItems: requestLines.filter(({ request, line }) => request.status !== "Cancelled" && line.approval_status === "Pending")
+      .map(row => option(row.line, requestLabel(row))),
+    requestItems: requestLines.filter(({ request, line }) => request.status !== "Cancelled" && remaining(line, "quantity_approved", "quantity_issued") > 0)
+      .map(row => option(row.line, `${requestLabel(row)} · ${remaining(row.line, "quantity_approved", "quantity_issued")} left to issue`)),
+    draftTransfers: transfers.filter(row => row.status === "Draft").map(row => option(row, value(row, "transfer_number"))),
+    allocations: allocations.filter(row => Number(row.remaining) > 0).map(row =>
+      option(row, `${allocationLabel(value(row, "issue_transaction_id"))} · ${row.remaining} remaining`, "issue_transaction_id")),
+    returns: returnOptions.map(row => option(row, `${allocationLabel(value(row, "issue_transaction_id"))} · ${row.quantity}`)),
+  };
+  const canCancelAll = finance;
+  options.cancelableReturns = returnOptions.filter(row => canCancelAll || row.requested_by === actorId)
+    .map(row => option(row, `${allocationLabel(value(row, "issue_transaction_id"))} · ${row.quantity}`));
+
+  return <div className="app-page space-y-6">
+    <ModuleHeader title="Materials & Inventory" description="Manage warehouse stock, purchasing and project material workflows."
+      countLabel="Materials" count={errors.includes("materials") ? "—" : materials.length} icon={Package} />
+    {notice && <p className="app-feedback app-feedback-success" role="status">{notice}</p>}
+    {schemaErrors.length > 0 && <p role="alert" className="app-feedback app-feedback-warning">
+      Inventory database setup is incomplete. Missing or incompatible sources: {schemaErrors.join(", ")}. Available sections can still be used.
+    </p>}
+    {errors.some(source => !schemaErrors.includes(source)) && <p role="alert" className="app-feedback app-feedback-warning">
+      Some inventory sources could not be loaded. {errors.filter(source => !schemaErrors.includes(source)).join(", ")}. Refresh or ask an administrator to check access.
+    </p>}
+    {Object.entries(catalogue).filter(([key]) => key !== "suppliers" || finance).map(([key, spec]) => {
+      const table = key as Catalogue;
+      const rows = data[table] ?? [];
+      const allowEdit = permissions.includes(table === "materials" ? "materials:update" : spec.permission);
+      return <section key={table} className="app-card space-y-3 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="font-semibold">{spec.title}</h2>
+          {permissions.includes(spec.permission) && <button type="button" className="app-button app-button-secondary"
+            disabled={errors.includes(table)} onClick={() => setEdit({ table })}>Add record</button>}
+        </div>
+        <InventoryTable headers={["Code", "Name", "Details", "Status", ...(allowEdit ? ["Actions"] : [])]}
+          rows={rows.map(row => [
+            value(row, spec.code), value(row, "name"),
+            table === "materials"
+              ? [value(row, "category"), value(row, "unit"), "Threshold " + value(row, "low_stock_threshold"),
+                ...(finance ? [`Unit cost ${money(value(row, "default_unit_cost"))}`] : []),
+                ...(finance && row.is_active ? [`Available ${errors.includes("totals") ? "unavailable" : totals.get(row.id) ?? "unavailable"}`] : [])].filter(Boolean).join(" · ")
+              : value(row, table === "warehouses" ? "location" : "contact_person"),
+            row.is_active ? "Active" : "Inactive",
+            ...(allowEdit ? [<button key={value(row, "id")} type="button" className="app-button app-button-secondary"
+              onClick={() => setEdit({ table, row })}>Edit</button>] : []),
+          ])} />
+      </section>;
+    })}
+    <section className="app-card space-y-3 p-4">
+      <h2 className="font-semibold">Inventory operations</h2>
+      {Object.values(workflows).some(spec => permissions.includes(spec.permission)) && (
+        <button type="button" className="app-button app-button-secondary" disabled={retrying} onClick={retryPending}>Retry pending workflow</button>
+      )}
+      {retryMessage && <p role="status">{retryMessage}</p>}
+      <div className="flex flex-wrap gap-2">
+        {(Object.keys(workflows) as Workflow[]).filter(key => permissions.includes(workflows[key].permission)).map(key => {
+          const spec = workflows[key];
+          const unavailable = spec.fields.some(field => field.kind === "id" && !field.optional && !options[field.source ?? ""]?.length)
+            || ("lines" in spec && !options.materials.length);
+          return <button key={key} type="button" className="app-button app-button-secondary" disabled={unavailable}
+            onClick={() => setEdit({ workflow: key })}>{spec.label}</button>;
+        })}
+      </div>
+    </section>
+    {finance && <InventorySection title="Purchase orders and receiving" headers={["Order", "Status", "Warehouse", "Material", "Ordered", "Received", "Unit cost"]}
+      rows={purchaseLines.map(({ order, line }) => [value(order, "purchase_order_number"), value(order, "status"),
+        name("warehouses", value(order, "warehouse_id")), name("materials", value(line, "material_id")),
+        value(line, "quantity_ordered"), value(line, "quantity_received"), money(value(line, "unit_cost"))])} />}
+    <InventorySection title="Material requests" headers={["Request", "Status", "Material", "Requested", "Approved", "Issued"]}
+      rows={requestLines.map(({ request, line }) => [value(request, "request_number"), value(line, "approval_status"),
+        name("materials", value(line, "material_id")), value(line, "quantity_requested"),
+        value(line, "quantity_approved"), value(line, "quantity_issued")])} />
+    {finance && <InventorySection title="Stock transfers" headers={["Transfer", "Status", "From", "To", "Material", "Quantity"]}
+      rows={transferLines.map(({ transfer, line }) => [value(transfer, "transfer_number"), value(transfer, "status"),
+        name("warehouses", value(transfer, "source_warehouse_id")), name("warehouses", value(transfer, "destination_warehouse_id")),
+        name("materials", value(line, "material_id")), value(line, "quantity")])} />}
+    <InventorySection title="Project allocations" headers={["Issue", "Issued", "Consumed", "Returned", "Remaining"]}
+      rows={allocations.map(row => [allocationLabel(value(row, "issue_transaction_id")), value(row, "issued"), value(row, "consumed"),
+        value(row, "returned"), value(row, "remaining")])} />
+    <InventorySection title="Project consumption" headers={["Date", "Material", "Quantity", "Notes"]}
+      rows={(data.usage ?? []).map(row => [value(row, "usage_date").slice(0, 10), name("materials", value(row, "material_id")),
+        value(row, "quantity_consumed"), value(row, "notes")])} />
+    <InventorySection title="Returns" headers={["Issue", "Quantity", "Status"]}
+      rows={returns.map(row => [allocationLabel(value(row, "issue_transaction_id")), value(row, "quantity"),
+        row.return_transaction_id ? "Confirmed" : "Pending"])} />
+    {finance && (errors.includes("balances")
+      ? <p role="alert" className="app-feedback app-feedback-warning">Warehouse balances could not be loaded.</p>
+      : <InventorySection title="Warehouse balances" headers={["Warehouse", "Material", "On hand"]}
+        rows={(data.balances ?? []).map(row => [name("warehouses", value(row, "warehouse_id")),
+          name("materials", value(row, "material_id")), value(row, "on_hand")])} />)}
+    {finance && (balanceHasCursor || balanceNext) && <nav aria-label="Warehouse balance pages" className="flex gap-2">
+      {balanceHasCursor && <Link className="app-button app-button-secondary" href="/materials">First balance page</Link>}
+      {balanceNext && <Link className="app-button app-button-secondary" href={`/materials?after=${balanceNext}`}>Next balance page</Link>}
+    </nav>}
+    <InventorySection title="Recent stock ledger" headers={["Date", "Warehouse", "Material", "Movement", "Quantity change", "Notes"]}
+      rows={(data.ledger ?? []).map(row => [value(row, "occurred_at").slice(0, 10), name("warehouses", value(row, "warehouse_id")),
+        name("materials", value(row, "material_id")), value(row, "movement_type"), value(row, "quantity_delta"), value(row, "notes")])} />
+    {edit && <InventoryEditor edit={edit} options={options} actorId={actorId} onClose={() => setEdit(null)} onSaved={() => {
+      setEdit(null);
+      setNotice("Inventory change saved.");
+      router.refresh();
+    }} />}
+  </div>;
+}
+
+function sendInventoryWorkflow(actor: string, draft?: { operation: Workflow; input: InventoryInput; lines: InventoryLine[] }) {
+  if (!navigator.locks) throw new Error("Browser workflow locking is unavailable");
+  return submitPendingInventoryWorkflow({
+    actor, draft, storage: window.localStorage, newId: () => crypto.randomUUID(),
+    lock: async (key, run) => await navigator.locks.request(key, { ifAvailable: true }, lock => lock
+      ? run()
+      : { ok: false as const, message: "An inventory workflow is already being submitted in this browser." }),
+    send: pending => runInventoryWorkflow(pending.operation, pending.id, pending.input, pending.lines, actor),
+  });
+}
+
+function InventoryEditor({ edit, options, actorId, onClose, onSaved }: { edit: Edit; options: InventoryOptions; actorId: string; onClose: () => void; onSaved: () => void }) {
+  const { currency } = useWorkspaceCurrency();
+  const workflow = "workflow" in edit ? workflows[edit.workflow] : null;
+  const config = "table" in edit ? catalogue[edit.table] : null;
+  const fields = workflow?.fields ?? config?.fields.filter(field => !("row" in edit && edit.row && field.name === config.code)) ?? [];
+  const [input, setInput] = useState<InventoryInput>(() => "row" in edit && edit.row
+    ? Object.fromEntries(fields.map(field => [field.name, value(edit.row!, field.name)]))
+    : Object.fromEntries(fields.filter(field => field.kind === "active").map(field => [field.name, "true"])));
+  const lineMode = workflow && "lines" in workflow ? workflow.lines : null;
+  const pricedLines = "workflow" in edit && edit.workflow === "purchase";
+  const [lines, setLines] = useState<InventoryLine[]>([emptyLine()]);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const sending = useRef(false);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (sending.current) return;
+    sending.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      let result: InventoryResult;
+      if ("workflow" in edit) {
+        result = await sendInventoryWorkflow(actorId, { operation: edit.workflow, input, lines: lineMode ? lines : [] });
+      } else {
+        result = await saveInventoryCatalogue(edit.table, edit.row ? value(edit.row, "id") : null, input);
+      }
+      if (result.ok) onSaved();
+      else setError(result.message);
+    } catch {
+      setError("The save could not be confirmed. For a workflow, close this form and use Retry pending workflow.");
+    } finally {
+      sending.current = false;
+      setBusy(false);
+    }
+  }
+
+  const setLine = (index: number, key: keyof InventoryLine, next: string) =>
+    setLines(current => current.map((line, i) => i === index ? { ...line, [key]: next } : line));
+  return <Dialog title={workflow?.label ?? ("row" in edit && edit.row ? "Edit catalogue record" : "Add catalogue record")}
+    size="large" onClose={() => !sending.current && onClose()}>
+    <form onSubmit={submit} className="space-y-4">
+      <fieldset disabled={busy} className="space-y-4">
+        <div className="grid gap-3 sm:grid-cols-2">
+          {fields.map(field => <InventoryControl key={field.name}
+            field={field.kind === "cost" ? { ...field, label: `${field.label} (${currency})` } : field}
+            value={input[field.name] ?? ""}
+            options={options["workflow" in edit && edit.workflow === "cancel_return" && field.source === "returns" ? "cancelableReturns" : field.source ?? ""] ?? []}
+            onChange={next => setInput(current => ({ ...current, [field.name]: next }))} />)}
+        </div>
+        {lineMode && <div className="space-y-3">
+          {lines.map((line, index) => <div key={index} className="grid gap-2 rounded-lg border p-3 sm:grid-cols-2">
+            <InventoryControl field={{ name: "material_id", label: `Material ${index + 1}`, kind: "id" }}
+              value={line.material_id} options={options.materials} onChange={v => setLine(index, "material_id", v)} />
+            <InventoryControl field={{ name: "quantity", label: "Quantity", kind: "quantity" }}
+              value={line.quantity} options={[]} onChange={v => setLine(index, "quantity", v)} />
+            {pricedLines && <InventoryControl field={{ name: "unit_cost", label: `Unit cost (${currency})`, kind: "cost" }}
+              value={line.unit_cost} options={[]} onChange={v => setLine(index, "unit_cost", v)} />}
+            <button type="button" disabled={lines.length === 1} className="app-button app-button-secondary"
+              onClick={() => setLines(current => current.filter((_, i) => i !== index))}>Remove line</button>
+          </div>)}
+          <button type="button" disabled={lines.length >= 50} className="app-button app-button-secondary"
+            onClick={() => setLines(current => [...current, emptyLine()])}>Add line</button>
+        </div>}
+      </fieldset>
+      {error && <p role="alert" className="app-feedback app-feedback-error">{error}</p>}
+      <div className="app-form-actions">
+        <button type="button" disabled={busy} className="app-button app-button-secondary" onClick={onClose}>Cancel</button>
+        <button type="submit" disabled={busy} className="app-button app-button-primary">{busy ? "Saving…" : "Save"}</button>
+      </div>
+    </form>
+  </Dialog>;
+}
+
+function InventoryControl({ field, value, options, onChange }: {
+  field: InventoryField; value: string; options: InventoryOptions[string]; onChange: (value: string) => void;
+}) {
+  const numeric = ["quantity", "delta", "cost", "threshold"].includes(field.kind);
+  return <label className="block text-sm font-medium">
+    {field.label}
+    {field.kind === "id" || field.kind === "active"
+      ? <select required={!field.optional} className="app-control mt-1 block w-full p-2" value={value} onChange={e => onChange(e.target.value)}>
+          <option value="">{field.optional ? "None" : "Select"}</option>
+          {(field.kind === "active" ? [{ id: "true", label: "Active" }, { id: "false", label: "Inactive" }] : options)
+            .map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
+        </select>
+      : <input required={!field.optional} className="app-control mt-1 block w-full p-2"
+          type={numeric ? "number" : field.kind === "date" ? "date" : "text"}
+          step={numeric ? field.kind === "cost" ? "0.01" : "0.001" : undefined}
+          min={field.kind === "quantity" ? "0.001" : numeric && field.kind !== "delta" ? "0" : undefined}
+          value={value} onChange={e => onChange(e.target.value)} />}
+  </label>;
+}
+
+function InventorySection({ title, headers, rows }: { title: string; headers: string[]; rows: string[][] }) {
+  return <section className="app-card space-y-3 p-4">
+    <h2 className="font-semibold">{title}</h2>
+    <InventoryTable headers={headers} rows={rows} />
+  </section>;
+}
+
+function InventoryTable({ headers, rows }: { headers: string[]; rows: React.ReactNode[][] }) {
+  if (!rows.length) return <p className="text-sm text-slate-600">No records available.</p>;
+  return <div className="app-table-scroll" tabIndex={0}>
+    <table className="app-data-table w-full text-sm">
+      <thead><tr>{headers.map(label => <th key={label} scope="col" className="p-2">{label}</th>)}</tr></thead>
+      <tbody>{rows.map((row, index) => <tr key={index} className="border-t">
+        {row.map((cell, cellIndex) => <td key={cellIndex} className="p-2">{cell || "—"}</td>)}
+      </tr>)}</tbody>
+    </table>
+  </div>;
+}

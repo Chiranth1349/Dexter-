@@ -180,6 +180,14 @@ button:not(:disabled),
     box-shadow: var(--app-shadow-card);
   }
 
+  .settings-mobile-nav { display: block; }
+  .settings-desktop-nav { display: none; }
+
+  @media (min-width: 768px) {
+    .settings-mobile-nav { display: none; }
+    .settings-desktop-nav { display: flex; flex-direction: column; }
+  }
+
   .app-control {
     width: 100%;
     border: 1px solid var(--app-border-strong);
@@ -729,3 +737,28 @@ button:not(:disabled),
 :root[data-theme="dark"] .app-nav-link:hover { background: var(--app-selected); }
 :root[data-theme="dark"] .bg-slate-300 { background-color: var(--app-muted); }
 :root[data-theme="dark"] .recharts-default-tooltip { background: var(--app-elevated) !important; }
+
+@media (max-width: 767px) {
+  .settings-desktop-nav { display: none !important; }
+}
+
+@media (min-width: 768px) {
+  .settings-mobile-nav { display: none !important; }
+}
+
+.app-mobile-filter-toggle,
+.app-mobile-filter-done { display: none; }
+
+@media (max-width: 767px) {
+  .app-mobile-filter-toggle { display: inline-flex; }
+  .app-mobile-filter-done { display: inline-flex; }
+  .app-directory-controls[data-mobile-open="false"] { display: none; }
+  .app-directory-controls[data-mobile-open="true"] { display: grid; grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 639px) {
+  .dashboard-kpi {
+    border-top: 3px solid var(--kpi-accent);
+    background-image: linear-gradient(180deg, color-mix(in srgb, var(--kpi-accent) 10%, transparent), transparent 65%);
+  }
+}

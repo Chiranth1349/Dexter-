@@ -1,4 +1,5 @@
 "use client";
+import { useMoney, useWorkspaceCurrency } from "@/components/settings/workspace-currency";
 
 import { useMemo, useState, type FormEvent, type KeyboardEvent } from "react";
 import Link from "next/link";
@@ -47,6 +48,7 @@ export function ProjectList({
   customerOptions,
   customerOptionsError,
   permissions,
+  selectProject = false,
   initialStatus = "all",
 }: {
   projects: ProjectRecord[];
@@ -55,8 +57,10 @@ export function ProjectList({
   customerOptions: CustomerOption[];
   customerOptionsError: boolean;
   permissions: ProjectPermissions;
+  selectProject?: boolean;
   initialStatus?: string;
 }) {
+  const formatAmount = useMoney();
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState(initialStatus);
@@ -77,6 +81,7 @@ export function ProjectList({
   }, [projects, query, status]);
 
   function handleRowKeyDown(event: KeyboardEvent<HTMLTableRowElement>, project: ProjectRecord) {
+    if (event.target !== event.currentTarget) return;
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       setSelectedProject(project);
@@ -133,7 +138,7 @@ export function ProjectList({
 
   return (
     <div className="app-page space-y-6">
-      <ModuleHeader title="Projects" description="Project records visible to your account." countLabel="Project count" count={loadError ? "—" : projects.length} icon={BriefcaseBusiness} action={permissions.create ? { label: "Add project", onClick: () => { setNotice(""); setFormTarget(null); } } : undefined} />
+      <ModuleHeader title={selectProject ? "Project 360" : "Projects"} description={selectProject ? "Choose a project to open its integrated workspace." : "Project records visible to your account."} countLabel="Project count" count={loadError ? "—" : projects.length} icon={BriefcaseBusiness} action={permissions.create ? { label: "Add project", onClick: () => { setNotice(""); setFormTarget(null); } } : undefined} />
 
       {notice && <p role="status" className="app-feedback app-feedback-success">{notice}</p>}
       {customerLookupError && !loadError && <p role="status" className="app-feedback app-feedback-warning">Some customer names could not be loaded. Project records remain available to your account.</p>}
@@ -157,7 +162,7 @@ export function ProjectList({
               <tbody>
                 {filteredProjects.map((project) => (
                   <tr key={project.id} tabIndex={0} aria-label={`${project.name}${project.project_code ? `, ${project.project_code}` : ""}. Open project details.`} onClick={() => setSelectedProject(project)} onKeyDown={(event) => handleRowKeyDown(event, project)} className="cursor-pointer border-t border-slate-100 transition hover:bg-blue-50/50 focus-visible:bg-blue-50 focus-visible:outline-none">
-                    <th scope="row" className="px-5 py-4 text-left"><span className="block font-semibold text-slate-800">{project.name}</span>{project.project_code && <span className="mt-0.5 block text-xs text-slate-500">{project.project_code}</span>}</th>
+                    <th scope="row" className="px-5 py-4 text-left">{selectProject ? <Link href={`/projects/${project.id}`} onClick={(event) => event.stopPropagation()} className="block rounded font-semibold text-blue-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600">{project.name}</Link> : <span className="block font-semibold text-slate-800">{project.name}</span>}{project.project_code && <span className="mt-0.5 block text-xs text-slate-500">{project.project_code}</span>}</th>
                     <td className="px-5 py-4 text-slate-600">{project.customer_name || (project.customer_id ? "Customer unavailable" : "No customer selected")}</td>
                     <td className="px-5 py-4"><StatusBadge status={project.status || "Unspecified"} /></td>
                     <td className="px-5 py-4 text-slate-600">{project.start_date ? formatDate(project.start_date) : "—"}</td>
@@ -191,7 +196,7 @@ export function ProjectList({
             {permissions.delete && <button type="button" onClick={() => beginDelete(selectedProject)} className="app-button app-button-danger inline-flex items-center justify-center gap-2"><Trash2 size={16} aria-hidden="true" />Delete project</button>}
             {permissions.update && <button type="button" onClick={() => beginEdit(selectedProject)} className="app-button app-button-primary inline-flex items-center justify-center gap-2"><Pencil size={16} aria-hidden="true" />Edit project</button>}
           </div>}
-          <Link href={`/projects/${selectedProject.id}`} className="app-button app-button-secondary flex w-full items-center justify-center">Open project workspace</Link>
+          <Link href={`/projects/${selectedProject.id}`} className="app-button app-button-secondary flex w-full items-center justify-center">Open Project 360</Link>
         </div>
       </Dialog>}
 
@@ -212,6 +217,7 @@ export function ProjectList({
 }
 
 function ProjectFormDialog({ project, customers, customerOptionsError, onClose, onSave }: { project: ProjectRecord | null; customers: CustomerOption[]; customerOptionsError: boolean; onClose: () => void; onSave: (values: ProjectInput) => Promise<ProjectActionResult> }) {
+  const { currency } = useWorkspaceCurrency();
   const [form, setForm] = useState<ProjectFormValues>(() => project ? {
     project_code: project.project_code ?? "",
     name: project.name,
@@ -268,7 +274,7 @@ function ProjectFormDialog({ project, customers, customerOptionsError, onClose, 
           </div>
           <ProjectField id="project-start-date" label="Start date" type="date" value={form.start_date} onChange={(value) => updateField("start_date", value)} placeholder="" />
           <ProjectField id="project-end-date" label="End date" type="date" value={form.end_date} onChange={(value) => updateField("end_date", value)} placeholder="" />
-          <ProjectField id="project-estimated-cost" label="Estimated cost" type="number" min="0" step="0.01" value={form.estimated_cost} onChange={(value) => updateField("estimated_cost", value)} placeholder="0.00" />
+          <ProjectField id="project-estimated-cost" label={`Estimated cost (${currency})`} type="number" min="0" step="0.01" value={form.estimated_cost} onChange={(value) => updateField("estimated_cost", value)} placeholder="0.00" />
           <div className="min-w-0 sm:col-span-2"><label htmlFor="project-description" className="mb-1.5 block text-sm font-semibold text-slate-700">Description</label><textarea id="project-description" value={form.description} onChange={(event) => updateField("description", event.target.value)} rows={4} className="w-full resize-y rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-100" placeholder="Project overview or scope" /></div>
         </div>
         {submitError && <p role="alert" className="flex items-start gap-2 text-sm text-red-700"><AlertCircle size={17} className="mt-0.5 shrink-0" aria-hidden="true" />{submitError}</p>}
@@ -292,10 +298,4 @@ function DetailField({ icon, label, value }: { icon: React.ReactNode; label: str
 function formatDate(value: string) {
   const date = new Date(value.includes("T") ? value : `${value}T00:00:00Z`);
   return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" }).format(date);
-}
-
-function formatAmount(value: number | string | null) {
-  if (value === null || value === "") return "Not provided";
-  const numeric = Number(value);
-  return Number.isFinite(numeric) ? new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 }).format(numeric) : String(value);
 }

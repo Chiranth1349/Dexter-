@@ -19,6 +19,9 @@ export const APP_PERMISSIONS = [
   "quotations:read", "quotations:create", "quotations:update", "quotations:delete",
   "tenders:read", "tenders:create", "tenders:update", "tenders:delete",
   "materials:read", "materials:create", "materials:update", "materials:delete", "stock_movements:create",
+  "inventory:warehouse", "inventory:supplier", "inventory:purchase", "inventory:request",
+  "inventory:review", "inventory:issue", "inventory:transfer", "inventory:consume",
+  "inventory:return_request", "inventory:return_confirm", "inventory:return_cancel", "inventory:adjust",
   "reports:read", "reports:export",
   "profiles:read_own", "profiles:manage",
   "user_roles:read_own", "user_roles:manage",
@@ -31,24 +34,29 @@ const permissionsByRole: Record<AppRole, ReadonlySet<AppPermission>> = {
   "Sales Executive": new Set([
     "customers:read", "customers:create", "customers:update", "customers:delete",
     "projects:read", "project_members:read", "tasks:read",
-    "sales_opportunities:read", "sales_opportunities:create", "sales_opportunities:update", "sales_opportunities:delete",
+    "sales_opportunities:read", "sales_opportunities:create", "sales_opportunities:update",
     "quotations:read", "quotations:create", "quotations:update", "quotations:delete",
+    "tenders:read", "tenders:create", "tenders:update", "tenders:delete",
     "profiles:read_own", "user_roles:read_own",
   ]),
   "Project Manager": new Set([
-    "customers:read", "customers:create", "customers:update", "customers:delete",
-    "projects:read", "projects:create", "projects:update", "projects:delete",
-    "project_members:read", "project_members:create", "project_members:update", "project_members:delete",
+    "customers:read",
+    "projects:read", "projects:create", "projects:update",
+    "project_members:read",
     "tasks:read", "tasks:create", "tasks:update", "tasks:delete",
     "expenses:read",
-    "site_visits:read", "site_visits:create", "site_visits:update", "site_visits:delete",
+    "materials:read", "inventory:review",
+    "site_visits:read",
     "profiles:read_own", "user_roles:read_own",
   ]),
   "Accounts / Finance": new Set([
+    "materials:read", "inventory:warehouse", "inventory:supplier", "inventory:purchase",
+    "inventory:issue", "inventory:transfer", "inventory:return_confirm", "inventory:return_cancel",
     "expenses:read", "expenses:create", "expenses:update", "expenses:delete",
     "profiles:read_own", "user_roles:read_own",
   ]),
   "Field Staff": new Set([
+    "materials:read", "inventory:request", "inventory:consume", "inventory:return_request", "inventory:return_cancel",
     "projects:read", "project_members:read", "tasks:read",
     "expenses:read", "expenses:create",
     "site_visits:read", "site_visits:create", "site_visits:update",
@@ -61,11 +69,13 @@ const rolesByRoute: Record<string, readonly AppRole[]> = {
   "/settings": APP_ROLES,
   "/customers": ["Administrator", "Sales Executive", "Project Manager"],
   "/projects": ["Administrator", "Sales Executive", "Project Manager", "Field Staff"],
-  "/finance": ["Administrator", "Accounts / Finance"],
+  "/project-360": ["Administrator", "Sales Executive", "Project Manager", "Field Staff"],
+  "/finance": ["Administrator", "Accounts / Finance", "Field Staff"],
+  "/sales-opportunities": ["Administrator", "Sales Executive"],
   "/sales-quotations": ["Administrator", "Sales Executive"],
-  // Non-admin access remains unassigned until the corresponding RLS design is approved.
-  "/tenders": ["Administrator"],
-  "/materials": ["Administrator"],
+  "/tenders": ["Administrator", "Sales Executive"],
+  // Non-admin access remains unassigned for the remaining deferred routes.
+  "/materials": ["Administrator", "Accounts / Finance", "Project Manager", "Field Staff"],
   "/reports": ["Administrator"],
 };
 
@@ -107,9 +117,40 @@ export function canAccessRoute(roles: readonly string[], pathname: string): bool
 
 /** Core handover excludes modules whose database contracts are still unverified. */
 export function isDeferredReleaseRoute(pathname: string): boolean {
-  return ["/sales-quotations", "/tenders", "/materials", "/reports"].includes(pathname);
+  if (pathname === "/sales-opportunities") return !salesOpportunitiesEnabled();
+  if (pathname === "/tenders") return !tendersEnabled();
+  if (pathname === "/materials") return !inventoryEnabled();
+  if (pathname === "/sales-quotations") return !quotationsEnabled();
+  if (pathname === "/reports") return !reportsEnabled();
+  return false;
 }
 
 export function isDeferredReleasePermission(permission: AppPermission): boolean {
-  return /^(sales_opportunities|quotations|tenders|materials|stock_movements|reports):/.test(permission);
+  if (permission.startsWith("sales_opportunities:")) return !salesOpportunitiesEnabled();
+  if (permission.startsWith("tenders:")) return !tendersEnabled();
+  if (/^(materials|inventory):/.test(permission)) return !inventoryEnabled();
+  if (permission.startsWith("quotations:")) return !quotationsEnabled();
+  if (permission.startsWith("reports:")) return !reportsEnabled();
+  return permission.startsWith("stock_movements:");
+}
+
+function salesOpportunitiesEnabled(): boolean {
+  return process.env.NEXT_PUBLIC_SALES_OPPORTUNITIES_ENABLED === "true";
+}
+
+function tendersEnabled(): boolean {
+  return process.env.NEXT_PUBLIC_TENDERS_ENABLED === "true";
+}
+
+function inventoryEnabled(): boolean {
+  return process.env.NEXT_PUBLIC_INVENTORY_ENABLED === "true";
+}
+
+function quotationsEnabled(): boolean {
+  return process.env.NEXT_PUBLIC_QUOTATIONS_ENABLED === "true";
+}
+
+function reportsEnabled(): boolean {
+  if (process.env.NODE_ENV === "production") return process.env.NEXT_PUBLIC_REPORTS_RELEASE_ENABLED === "true";
+  return process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_REPORTS_PREVIEW_ENABLED === "true";
 }

@@ -1,4 +1,5 @@
 "use client";
+import { useMoney, useWorkspaceCurrency } from "@/components/settings/workspace-currency";
 
 import { useMemo, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
@@ -10,7 +11,7 @@ import { createExpense, deleteExpense, updateExpense, type ExpenseActionResult, 
 
 export type ExpenseRecord = {
   id: string;
-  project_id: string;
+  project_id: string | null;
   description: string;
   amount: number | string;
   expense_date: string;
@@ -29,22 +30,22 @@ function formatDate(value: string) {
   const date = new Date(`${value}T00:00:00Z`);
   return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" }).format(date);
 }
-function formatAmount(value: number | string) {
-  const amount = Number(value);
-  return Number.isFinite(amount) ? amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : String(value);
-}
 
-export function ExpenseList({ expenses, projects, loadError, projectLookupError, permissions }: {
+export function ExpenseList({ expenses, projects, loadError, projectLookupError, permissions, initialProject, initialCategory }: {
   expenses: ExpenseRecord[];
   projects: ProjectOption[];
   loadError: boolean;
   projectLookupError: boolean;
+  initialProject?: string;
+  initialCategory?: string;
   permissions: Permissions;
 }) {
+  const { currency } = useWorkspaceCurrency();
+  const formatAmount = useMoney();
   const router = useRouter();
   const [query, setQuery] = useState("");
-  const [projectFilter, setProjectFilter] = useState("all");
-  const [categoryFilter, setCategoryFilter] = useState("all");
+  const [projectFilter, setProjectFilter] = useState(projects.some(project => project.id === initialProject) ? (initialProject ?? "all") : "all");
+  const [categoryFilter, setCategoryFilter] = useState(expenses.some(expense => expense.category === initialCategory) ? (initialCategory ?? "all") : "all");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [selected, setSelected] = useState<ExpenseRecord | null>(null);
@@ -69,6 +70,7 @@ export function ExpenseList({ expenses, projects, loadError, projectLookupError,
   function beginCreate() { setNotice(""); setFormError(""); setFormTarget(null); }
   function beginEdit(expense: ExpenseRecord) { setSelected(null); setNotice(""); setFormError(""); setFormTarget(expense); }
   function onRowKeyDown(event: KeyboardEvent<HTMLTableRowElement>, expense: ExpenseRecord) {
+    if (event.target !== event.currentTarget) return;
     if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelected(expense); }
   }
 
@@ -128,7 +130,7 @@ export function ExpenseList({ expenses, projects, loadError, projectLookupError,
         {formError && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-800">{formError}</p>}
         <label className="block text-sm font-semibold text-slate-700">Description <span className="text-red-600">*</span><input name="description" required defaultValue={formTarget?.description ?? ""} className={`${controlClass} mt-1.5`} /></label>
         <div className="grid gap-4 sm:grid-cols-2"><label className="text-sm font-semibold text-slate-700">Project <span className="text-red-600">*</span><select name="project_id" required defaultValue={formTarget?.project_id ?? ""} className={`${controlClass} mt-1.5`}><option value="" disabled>Select a project</option>{projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label><label className="text-sm font-semibold text-slate-700">Category <span className="text-red-600">*</span><input name="category" required defaultValue={formTarget?.category ?? ""} placeholder="e.g. Travel, Materials" className={`${controlClass} mt-1.5`} /></label></div>
-        <div className="grid gap-4 sm:grid-cols-2"><label className="text-sm font-semibold text-slate-700">Amount <span className="text-red-600">*</span><input name="amount" required type="number" min="0" step="any" inputMode="decimal" defaultValue={formTarget ? String(formTarget.amount) : ""} className={`${controlClass} mt-1.5`} /></label><label className="text-sm font-semibold text-slate-700">Expense date <span className="text-red-600">*</span><input name="expense_date" required type="date" defaultValue={formTarget?.expense_date ?? new Date().toISOString().slice(0, 10)} className={`${controlClass} mt-1.5`} /></label></div>
+        <div className="grid gap-4 sm:grid-cols-2"><label className="text-sm font-semibold text-slate-700">Amount ({currency}) <span className="text-red-600">*</span><input name="amount" required type="number" min="0" step="any" inputMode="decimal" defaultValue={formTarget ? String(formTarget.amount) : ""} className={`${controlClass} mt-1.5`} /></label><label className="text-sm font-semibold text-slate-700">Expense date <span className="text-red-600">*</span><input name="expense_date" required type="date" defaultValue={formTarget?.expense_date ?? new Date().toISOString().slice(0, 10)} className={`${controlClass} mt-1.5`} /></label></div>
         {formTarget && <p className="text-xs text-slate-500">Recorded by: {formTarget.recorded_by_name}. The original recorder is retained when editing.</p>}
         <div className="app-form-actions"><button type="button" disabled={busy} onClick={() => setFormTarget(undefined)} className="app-button app-button-secondary">Cancel</button><button type="submit" disabled={busy || projects.length === 0} className="app-button app-button-primary">{busy ? "Saving…" : formTarget ? "Save changes" : "Add expense"}</button></div>
       </form></Dialog>}

@@ -44,6 +44,7 @@ export function TaskList({
   loadError,
   teamMembersError,
   permissions,
+  initialProject,
   initialStatus = "all",
   overdueBefore,
 }: {
@@ -53,12 +54,13 @@ export function TaskList({
   loadError: boolean;
   teamMembersError: boolean;
   permissions: TaskPermissions;
+  initialProject?: string;
   initialStatus?: string;
   overdueBefore: string;
 }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
-  const [projectFilter, setProjectFilter] = useState("all");
+  const [projectFilter, setProjectFilter] = useState(projects.some(project => project.id === initialProject) ? (initialProject ?? "all") : "all");
   const [statusFilter, setStatusFilter] = useState(initialStatus);
   const [assigneeFilter, setAssigneeFilter] = useState("all");
   const [selectedTask, setSelectedTask] = useState<TaskRecord | null>(null);
