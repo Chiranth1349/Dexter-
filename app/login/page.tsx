@@ -4,6 +4,7 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { APPLICATION_NAME, CompanySymbol } from "@/components/brand/company-brand";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -42,13 +43,9 @@ export default function LoginPage() {
     <main className="min-h-screen flex items-center justify-center bg-background p-6">
       <div className="w-full max-w-md app-card p-8 shadow-2xl">
         <div className="mb-8 text-center">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-xl bg-blue-700 text-2xl font-bold text-white">
-            G
-          </div>
-          <h1 className="text-3xl font-bold text-foreground">GRIDLINE</h1>
-          <p className="mt-2 text-sm text-slate-600">
-            Business Management System
-          </p>
+          <CompanySymbol size={72} className="mx-auto mb-4" />
+          <h1 className="text-3xl font-bold text-foreground">Gridline Technologies</h1>
+          <p className="mt-2 text-sm font-semibold italic text-red-600">Infra Partner</p>
         </div>
 
         <h2 className="mb-2 text-xl font-semibold text-foreground">Welcome Back</h2>
@@ -95,7 +92,7 @@ export default function LoginPage() {
         </form>
 
         <p className="mt-8 text-center text-xs text-slate-500">
-          GRIDLINE Business Management System © 2026
+          {APPLICATION_NAME} © 2026
         </p>
       </div>
     </main>

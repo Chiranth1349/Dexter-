@@ -113,7 +113,7 @@ export function SettingsProfile({ lastSignIn, version, environment }: {
 
   return <div className="app-page space-y-6">
     <header className="app-card overflow-hidden border-t-4 border-t-blue-600 p-5 sm:p-8">
-      <p className="text-xs font-semibold uppercase tracking-widest text-blue-600">Gridline workspace</p>
+      <p className="text-xs font-semibold uppercase tracking-widest text-blue-600">Gridline Technologies workspace</p>
       <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Settings &amp; Administration</h1>
       <p className="mt-2 max-w-2xl text-sm text-slate-600">Manage your identity, account security and workspace preferences.</p>
     </header>
@@ -162,7 +162,7 @@ export function SettingsProfile({ lastSignIn, version, environment }: {
         <Panel id="security" active={selectedSection === "security"} title="Account security" description="Manage your password and sign out of active sessions.">
           <Security lastSignIn={lastSignIn} />
         </Panel>
-        <Panel id="appearance" active={selectedSection === "appearance"} title="Appearance" description="Choose how Gridline appears on this browser.">
+        <Panel id="appearance" active={selectedSection === "appearance"} title="Appearance" description="Choose how Gridline Technologies appears on this browser.">
           <fieldset className="grid gap-2 sm:grid-cols-3"><legend className="mb-2 text-sm font-semibold">Color theme</legend>
             {([["light", "Light"], ["dark", "AMOLED dark"], ["system", "System"]] as const).map(([value, label]) => <label key={value} className="flex min-h-12 items-center gap-3 rounded-xl border border-slate-200 px-4 text-sm font-medium">
               <input type="radio" name="theme" checked={theme === value} onChange={() => {
@@ -188,13 +188,13 @@ export function SettingsProfile({ lastSignIn, version, environment }: {
           </fieldset>
           <p className="mt-3 text-sm text-slate-600">Email notifications are unavailable in this release.</p>
         </Panel>
-        <Panel id="workspace" active={selectedSection === "workspace"} title="Workspace settings" description="Choose how Gridline labels and formats monetary amounts.">
+        <Panel id="workspace" active={selectedSection === "workspace"} title="Workspace settings" description="Choose how Gridline Technologies labels and formats monetary amounts.">
           <CurrencySettings administrator={identity.roles.includes("Administrator")} />
           <p className="mt-4 text-sm text-slate-600">Workspace name, logo, date format, and time zone are fixed in this release.</p>
         </Panel>
         <Panel id="overview" active={selectedSection === "overview"} title="Workspace overview" description="Review the active configuration and your account preferences.">
           <dl className="grid gap-4 sm:grid-cols-2">
-            <Fact label="Workspace name" value="Gridline Project Hub" />
+            <Fact label="Workspace name" value="Gridline Technologies" />
             <Fact label="Currency configuration" value={mode === "workspace" ? "Shared workspace preference" : mode === "browser" ? "This browser" : "INR fallback while configuration is unavailable"} />
             <Fact label="Selected currency" value={`${currency} · ${moneyFormatter(currency, rate)(1234567.89)}`} />
             <Fact label="Currency locale" value={currencyLocale(currency)} />
@@ -207,8 +207,8 @@ export function SettingsProfile({ lastSignIn, version, environment }: {
           </dl>
         </Panel>
         <Panel id="system" active={selectedSection === "system"} title="System information" description="Installation and account details for troubleshooting.">
-          <dl className="grid gap-4 sm:grid-cols-2"><Fact label="Application" value="Gridline Project Hub" /><Fact label="Version" value={version} /><Fact label="Environment" value={environment} /><Fact label="Current roles" value={identity.roleLabel} /></dl>
-          <p className="mt-4 text-sm text-slate-600">For account access or workspace configuration help, contact your Gridline administrator.</p>
+          <dl className="grid gap-4 sm:grid-cols-2"><Fact label="Application" value="Gridline Technologies — Infra Partner" /><Fact label="Version" value={version} /><Fact label="Environment" value={environment} /><Fact label="Current roles" value={identity.roleLabel} /></dl>
+          <p className="mt-4 text-sm text-slate-600">For account access or workspace configuration help, contact your Gridline Technologies administrator.</p>
         </Panel>
         <div className="sticky bottom-2 z-10" aria-label="Browser preference feedback"><FeedbackMessage feedback={preferenceFeedback} /></div>
       </div>

@@ -30,6 +30,10 @@ test("login suppresses duplicate requests, recovers from a thrown failure, and r
     },
     "react/jsx-runtime": { jsx: element, jsxs: element },
     "next/navigation": { useRouter: () => ({ replace: (path) => routes.push(path) }) },
+    "@/components/brand/company-brand": {
+      APPLICATION_NAME: "Gridline Technologies — Infra Partner",
+      CompanySymbol: (props) => element("img", props),
+    },
     "@/lib/supabase/client": {
       createClient: () => ({ auth: {
         signInWithPassword(input) {

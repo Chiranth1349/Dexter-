@@ -67,9 +67,10 @@ const themeBootstrap = `(() => {
 })();`;
 
 export const metadata: Metadata = {
-  title: "Gridline | Business Management",
+  title: "Gridline Technologies | Infra Partner",
   description: "Gridline Technologies business and project management platform.",
-  applicationName: "Gridline",
+  applicationName: "Gridline Technologies — Infra Partner",
+  icons: { icon: [{ url: "/icon.png", type: "image/png", sizes: "64x64" }] },
 };
 
 export const viewport: Viewport = {

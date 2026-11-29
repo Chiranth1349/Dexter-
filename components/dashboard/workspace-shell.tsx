@@ -15,6 +15,7 @@ import { GlobalSearch } from "./global-search";
 import { NotificationDropdown } from "./notification-dropdown";
 import { ProjectDetailDialog } from "./project-detail-dialog";
 import type { DashboardActivity, DashboardIdentity, DashboardProject, SearchSelection } from "./types";
+import { COMPANY_NAME, CompanyBrand } from "@/components/brand/company-brand";
 
 const navigation = [
   { label: "Overview", href: "/", icon: LayoutDashboard },
@@ -221,10 +222,9 @@ export function WorkspaceShell({ identity, children }: { identity: DashboardIden
           aria-label="Main navigation"
           className={`app-sidebar fixed left-0 top-0 z-20 h-dvh flex-col border-r transition-[width,transform] duration-200 motion-reduce:transition-none lg:flex lg:shadow-none ${mobileNavigationOpen ? "z-50 flex w-[min(18rem,calc(100vw-1.5rem))] translate-x-0" : "hidden -translate-x-full lg:translate-x-0"} ${sidebarCollapsed ? "lg:w-20" : "lg:w-64"}`}
         >
-          <div className={`flex shrink-0 items-center border-b border-slate-100 ${compactSidebar ? "min-h-24 flex-col justify-center gap-1 px-2 py-2" : "h-20 justify-between px-5"}`}>
-            <Link href="/" onClick={() => setMobileNavigationOpen(false)} aria-label="Gridline overview" className="flex min-w-0 items-center gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-700 text-lg font-bold text-white">G</span>
-              {!compactSidebar && <span className="min-w-0"><span className="block text-lg font-bold tracking-tight text-slate-900">GRIDLINE</span><span className="block truncate text-[9px] font-semibold tracking-[0.15em] text-slate-400">BUSINESS MANAGEMENT</span></span>}
+          <div className={`flex shrink-0 items-center border-b border-slate-100 ${compactSidebar ? "min-h-24 flex-col justify-center gap-1 px-2 py-2" : "h-20 justify-between px-3"}`}>
+            <Link href="/" onClick={() => setMobileNavigationOpen(false)} aria-label={`${COMPANY_NAME} overview`} className="min-w-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600">
+              <CompanyBrand compact={compactSidebar} />
             </Link>
             <button type="button" onClick={() => setMobileNavigationOpen(false)} aria-label="Close navigation" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 lg:hidden"><X size={19} aria-hidden="true" /></button>
             <button type="button" onClick={() => setTemporarySidebar(saveBrowserPreference(sidebarKey, sidebarCollapsed ? "expanded" : "compact") ? null : !sidebarCollapsed)} aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"} title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"} className="hidden shrink-0 rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 lg:block">
@@ -297,7 +297,7 @@ export function WorkspaceShell({ identity, children }: { identity: DashboardIden
                       <button type="button" role="menuitem" aria-label="Back to account menu" onClick={() => { setAppearanceOpen(false); requestAnimationFrame(() => appearanceButton.current?.focus()); }}>
                         <ChevronLeft aria-hidden="true" /><span>Appearance</span>
                       </button>
-                      <p>Choose how Gridline looks on this device.</p>
+                      <p>Choose how {COMPANY_NAME} looks on this device.</p>
                     </div>
                     {([
                       ["light", "Light", "Bright interface", Sun],
@@ -346,7 +346,7 @@ export function WorkspaceShell({ identity, children }: { identity: DashboardIden
         <main className={`min-h-screen min-w-0 transition-[margin] duration-300 motion-reduce:transition-none ${sidebarCollapsed ? "lg:ml-20" : "lg:ml-64"}`}>
           <header className="app-topbar sticky top-0 z-30 flex min-h-16 min-w-0 items-center gap-2 border-b px-3 py-3 sm:gap-3 sm:px-4 md:px-7">
             <button ref={menuButtonRef} type="button" onClick={() => setMobileNavigationOpen(true)} aria-label="Open navigation" aria-expanded={mobileNavigationOpen} aria-controls="dashboard-navigation" className="shrink-0 rounded-xl p-2 text-slate-600 transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 lg:hidden"><Menu size={21} aria-hidden="true" /></button>
-            {pathname === "/" ? <GlobalSearch projects={projects} onSelect={(selection) => setDetailSelection(selection)} /> : <div className="hidden min-w-0 flex-1 sm:block"><p className="text-sm font-semibold tracking-tight text-slate-800">Gridline Workspace</p><p className="mt-0.5 text-[11px] text-slate-500">Project operations</p></div>}
+            {pathname === "/" ? <GlobalSearch projects={projects} onSelect={(selection) => setDetailSelection(selection)} /> : <div className="hidden min-w-0 flex-1 sm:block"><p className="text-sm font-semibold tracking-tight text-slate-800">{COMPANY_NAME}</p><p className="mt-0.5 text-[11px] font-semibold italic text-red-600">Infra Partner</p></div>}
             <NotificationDropdown triggerRef={notificationButton} activities={activities.filter(activity => !mutedActivity.split(",").includes(activity.id.split(":")[0]))} available={activityAvailable} error={activityError} />
             <div aria-label={`Signed in as ${identity.displayName}`} title={identity.displayName}><ProfileAvatar userId={identity.userId} initials={identity.initials} className="hidden h-9 w-9 text-xs sm:flex" /></div>
           </header>

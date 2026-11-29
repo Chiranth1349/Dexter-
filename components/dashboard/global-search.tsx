@@ -139,7 +139,7 @@ export function GlobalSearch({ projects, onSelect }: GlobalSearchProps) {
       {open && (
         <div id={listId} role="listbox" aria-label="Search results" className="absolute left-0 right-0 top-[calc(100%+0.5rem)] z-40 max-h-[min(70vh,28rem)] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-xl">
           {!query.trim() ? (
-            <p className="px-3 py-4 text-sm text-slate-500">Type to search the currently available sample records.</p>
+            <p className="px-3 py-4 text-sm text-slate-500">Type to search the projects and customers available to your account.</p>
           ) : totalMatches === 0 ? (
             <div className="px-3 py-7 text-center">
               <FileSearch size={22} className="mx-auto text-slate-300" aria-hidden="true" />
@@ -199,7 +199,7 @@ export function GlobalSearch({ projects, onSelect }: GlobalSearchProps) {
                   })}
                 </div>
               )}
-              <p className="px-3 pb-2 pt-3 text-[11px] text-slate-400">Searching currently loaded sample data only.</p>
+              <p className="px-3 pb-2 pt-3 text-[11px] text-slate-400">Searching currently loaded projects and customers.</p>
             </>
           )}
         </div>

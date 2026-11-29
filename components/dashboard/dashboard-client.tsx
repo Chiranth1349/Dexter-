@@ -215,7 +215,7 @@ export function DashboardClient({ data, canOpenFinance }: { data: DashboardData;
 
       {data.projects.available && data.projects.total.error && <p role="alert" className="app-feedback app-feedback-error">Project summary data could not be loaded. <button type="button" onClick={() => router.refresh()} className="font-semibold underline">Retry</button></p>}
       {data.expenses.available && data.expenses.error && <p role="status" className="app-feedback app-feedback-warning">Expense totals may be unavailable because some expense records could not be read.</p>}
-      <footer className="border-t border-slate-200 pt-5 text-center text-xs text-slate-400">Gridline Project Hub</footer>
+      <footer className="border-t border-slate-200 pt-5 text-center text-xs text-slate-400">Gridline Technologies — Infra Partner</footer>
     </div>
   );
 }
