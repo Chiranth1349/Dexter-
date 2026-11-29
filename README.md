@@ -1,6 +1,8 @@
-# Gridline Project Hub
+# Gridline Technologies — Infra Partner
 
-Gridline Project Hub is an authenticated business-management workspace for customers, projects, tasks, site operations, expenses, sales, tenders, inventory, and reporting. It is built with Next.js and Supabase, with server-side authorization and Row Level Security as the data-access boundary.
+![Gridline Technologies GT symbol](public/brand/gridline-technologies-symbol.png)
+
+Gridline Technologies — Infra Partner is an authenticated project and business-management workspace for customers, projects, tasks, site operations, expenses, sales, tenders, inventory, and reporting. It is built with Next.js and Supabase, with server-side authorization and Row Level Security as the data-access boundary.
 
 ## Technology
 
@@ -21,18 +23,27 @@ Gridline Project Hub is an authenticated business-management workspace for custo
 - Task directory and CRUD, including project, assignee, status, due-date, and overdue filters.
 - Site-visit directory and CRUD.
 - Expense directory and CRUD.
+- Sales-opportunity workflow with ownership and archive controls.
+- Quotations with line items, totals, tax calculation, stable retries, and project/opportunity relationships.
+- Tenders with private PDF document upload and authenticated download handling.
+- Materials, warehouses, suppliers, purchasing, project requests, transfers, returns, consumption, and immutable stock-ledger workflows.
+- Cross-module reports with date filters and protected CSV export.
 - Interactive dashboard KPIs backed by the same predicates as their destination filters.
 - Responsive workspace navigation, global search, notifications, profile menu, and account settings.
+- Workspace currency preferences with INR/USD display conversion and verified-rate fallback handling.
 
-### Application-ready modules awaiting database integration
+### Release-gated modules
 
-- Sales opportunities.
-- Quotations and quotation line items.
-- Tenders and tender-document metadata.
-- Materials catalogue, stock movements, low-stock tracking, and project allocations.
-- Cross-module reports with date filters and CSV export.
+The connected optional modules remain explicitly release-gated so an incomplete deployment cannot expose a route without its approved database contract:
 
-These interfaces contain forms, validation, details, filters, permission checks, loading states, feedback, and missing-schema guards. They do not write against missing tables. Their SQL files are proposals and are not automatically applied.
+- `NEXT_PUBLIC_SALES_OPPORTUNITIES_ENABLED=true`
+- `NEXT_PUBLIC_QUOTATIONS_ENABLED=true`
+- `NEXT_PUBLIC_TENDERS_ENABLED=true`
+- `NEXT_PUBLIC_INVENTORY_ENABLED=true`
+- `NEXT_PUBLIC_REPORTS_ENABLED=true` enables Reports preview during development only.
+- `GRIDLINE_REPORTS_RELEASE=true` enables Reports in a production build/server configuration.
+
+The application does not apply migrations automatically. A deployment must enable only modules whose schema, grants, RLS policies, functions, and Storage configuration have been reviewed and verified.
 
 ## Appearance and accessibility
 
@@ -41,6 +52,7 @@ These interfaces contain forms, validation, details, filters, permission checks,
 - Responsive tables, forms, dialogs, navigation, dropdowns, and account menus.
 - Keyboard-accessible directory rows, dialogs, focus states, filters, and dashboard links.
 - Shared loading, empty, error, success, status-badge, and form conventions.
+- Official Gridline Technologies GT symbol shared across the sidebar, authentication and access-denied experiences, with a dedicated browser favicon.
 
 ## Authorization
 
@@ -58,7 +70,7 @@ Application permission checks supplement rather than replace Supabase RLS. Every
 
 ## Database integration
 
-Existing application modules use these verified operational tables:
+The application integrates with these operational data families:
 
 - `profiles`
 - `user_roles`
@@ -68,6 +80,18 @@ Existing application modules use these verified operational tables:
 - `tasks`
 - `site_visits`
 - `expenses`
+- `sales_opportunities`
+- `quotations`
+- `quotation_line_items`
+- `quotation_save_requests`
+- `tenders`
+- `tender_documents`
+- `materials`
+- `warehouses`
+- `suppliers`
+- purchase-order and material-request records
+- stock transactions, transfers, allocations, returns, workflow receipts, and inventory reporting views
+- `workspace_preferences`
 
 Proposed migrations are stored under `supabase/proposed-migrations/`:
 
@@ -107,7 +131,9 @@ app/
     reports/            Aggregated reports
     settings/           Account settings
   login/                Authentication page
+components/brand/       Centralized Gridline Technologies branding
 components/             Feature and shared UI components
+public/brand/            Official shared logo assets
 lib/auth/               Roles, permissions, and server authorization
 lib/supabase/           Browser and server Supabase clients
 supabase/proposed-migrations/
@@ -142,6 +168,8 @@ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your_supabase_publishable_key
 
 `.env.local` is ignored by Git. Use the public project URL and publishable key only.
 
+Create `.env.development.local` when previewing optional modules locally, and set only the required release flags from the list above. Production flags belong in the approved deployment environment; do not commit environment files.
+
 ### Run
 
 ```bash
@@ -161,6 +189,8 @@ git diff --check
 ```
 
 The database integration test is opt-in and uses a disposable local clone. See the [production readiness checklist](PRODUCTION-READINESS.md) for release gates.
+
+The normal test suite is non-destructive. The separately opt-in project-security clone test performs writes and must run only against disposable loopback fixtures—never the active Supabase workspace.
 
 ## Database rollout sequence
 
