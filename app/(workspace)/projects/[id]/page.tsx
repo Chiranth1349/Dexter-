@@ -5,7 +5,10 @@ import { canAccessRoute, canReadAllCustomers, canReadAllProjects, hasPermission,
 import { requireServerPermission } from "@/lib/auth/server";
 
 export const instant = false;
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+// PostgreSQL accepts UUID values regardless of RFC version/variant bits. Some
+// existing project records use deterministic UUIDs whose version nibble is 0,
+// so validate the database representation rather than rejecting those IDs.
+const uuid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const missingRelation = (error: unknown) => Boolean(error && typeof error === "object" && "code" in error && ["PGRST204", "PGRST205", "42P01", "42703"].includes(String(error.code)));
 
 export default async function ProjectWorkspacePage({ params }: { params: Promise<{ id: string }> }) {

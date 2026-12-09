@@ -9,7 +9,9 @@ import * as jsxRuntime from "react/jsx-runtime";
 import * as permissions from "../lib/auth/permissions.ts";
 import { moneyFormatter } from "../lib/settings/currency.ts";
 
-const projectId = "00000000-0000-4000-8000-000000000001";
+// Supabase/PostgreSQL UUIDs are not required to carry RFC version/variant bits.
+// This mirrors the deterministic project IDs used by the deployed workspace.
+const projectId = "20000000-0000-0000-0000-000000000001";
 const actor = "00000000-0000-4000-8000-000000000002";
 const customerId = "00000000-0000-4000-8000-000000000003";
 const materialId = "00000000-0000-4000-8000-000000000004";
